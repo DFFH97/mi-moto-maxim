@@ -1,0 +1,183 @@
+/**
+ * Tipos básicos de la app.
+ *
+ * Reglas de oro:
+ * - Todo monto se guarda en CENTAVOS enteros ($4.028,84 → 402884).
+ * - Toda fecha se guarda como texto en hora de Colombia: "2026-12-14T19:33".
+ *   Colombia no cambia de hora en el año, así que comparar textos sirve para ordenar.
+ */
+
+export type Centavos = number;
+/** "AAAA-MM-DDTHH:mm" en hora de Colombia. */
+export type FechaHora = string;
+
+export type Cuenta = 'banco' | 'efectivo' | 'maxim';
+
+export const CUENTAS: readonly Cuenta[] = ['banco', 'efectivo', 'maxim'];
+
+export const NOMBRE_CUENTA: Record<Cuenta, string> = {
+  banco: 'Banco',
+  efectivo: 'Efectivo',
+  maxim: 'Saldo Maxim',
+};
+
+export type CategoriaIngreso = 'viaje' | 'propina' | 'otro_ingreso';
+export type CategoriaEgreso =
+  | 'comision'
+  | 'iva'
+  | 'cargo_fijo'
+  | 'costo_recarga'
+  | 'dotacion'
+  | 'compra_turno'
+  | 'gasolina'
+  | 'mantenimiento'
+  | 'peajes'
+  | 'comida'
+  | 'otro_gasto';
+export type CategoriaTraslado = 'recarga' | 'traslado';
+export type Categoria = CategoriaIngreso | CategoriaEgreso | CategoriaTraslado | 'por_clasificar';
+
+export type Clase = 'ingreso' | 'egreso' | 'traslado' | 'por_clasificar';
+
+export const CATEGORIAS_INGRESO: readonly CategoriaIngreso[] = ['viaje', 'propina', 'otro_ingreso'];
+export const CATEGORIAS_EGRESO: readonly CategoriaEgreso[] = [
+  'comision',
+  'iva',
+  'cargo_fijo',
+  'costo_recarga',
+  'dotacion',
+  'compra_turno',
+  'gasolina',
+  'mantenimiento',
+  'peajes',
+  'comida',
+  'otro_gasto',
+];
+/** Gastos que el conductor registra a mano. */
+export const GASTOS_MANUALES: readonly CategoriaEgreso[] = [
+  'gasolina',
+  'mantenimiento',
+  'peajes',
+  'comida',
+  'otro_gasto',
+];
+
+export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
+  viaje: 'Viaje',
+  propina: 'Propina',
+  otro_ingreso: 'Otro ingreso',
+  comision: 'Comisión',
+  iva: 'IVA',
+  cargo_fijo: 'Cargo fijo por viaje',
+  costo_recarga: 'Costo de recarga',
+  dotacion: 'Dotación (chaqueta)',
+  compra_turno: 'Compra de turno',
+  gasolina: 'Gasolina',
+  mantenimiento: 'Mantenimiento',
+  peajes: 'Peajes',
+  comida: 'Comida',
+  otro_gasto: 'Otro gasto',
+  recarga: 'Recarga (Banco → Maxim)',
+  traslado: 'Traslado entre cuentas',
+  por_clasificar: 'Por clasificar',
+};
+
+export function claseDe(categoria: Categoria): Clase {
+  if (categoria === 'por_clasificar') return 'por_clasificar';
+  if (categoria === 'recarga' || categoria === 'traslado') return 'traslado';
+  if ((CATEGORIAS_INGRESO as readonly string[]).includes(categoria)) return 'ingreso';
+  return 'egreso';
+}
+
+export type EstadoViaje = 'calculado' | 'confirmado';
+
+/**
+ * Un movimiento de dinero.
+ *
+ * - ingreso: suma `monto` a `cuenta`.
+ * - egreso: resta `monto` de `cuenta`.
+ * - traslado: resta de `cuenta` y suma a `cuentaDestino`. No es ingreso ni egreso.
+ * - por_clasificar: mueve `importeOriginal` (con su signo) en `cuenta`, para que el saldo cuadre,
+ *   pero no cuenta en la ganancia hasta que lo clasifiques.
+ */
+export interface Movimiento {
+  id: string;
+  fecha: FechaHora;
+  /** Siempre positivo. */
+  monto: Centavos;
+  categoria: Categoria;
+  cuenta: Cuenta;
+  cuentaDestino?: Cuenta;
+  origen: 'importado' | 'manual' | 'calculado';
+  /** Importe con signo tal como lo mostró Maxim (solo importados). */
+  importeOriginal?: Centavos;
+  /** Texto "Tipo" de Maxim (solo importados). */
+  tipoMaxim?: string;
+  /** Fila importada de donde salió. */
+  filaId?: string;
+  importacionId?: string;
+  /** Solo viajes: calculado (precio estimado) o confirmado por ti. */
+  estadoViaje?: EstadoViaje;
+  /** En descuentos (comisión, IVA, cargo fijo): el viaje al que pertenecen. */
+  viajeId?: string;
+  nota?: string;
+  creadoEn: string;
+}
+
+/** Fila tal como vino de Maxim (se guarda para detectar duplicados). */
+export interface FilaMaxim {
+  fecha: FechaHora;
+  importe: Centavos;
+  tipo: string;
+}
+
+export interface FilaGuardada extends FilaMaxim {
+  id: string;
+  clave: string;
+  importacionId: string;
+}
+
+export interface Importacion {
+  id: string;
+  fecha: string;
+  filasNuevas: number;
+  filasRepetidas: number;
+  desde?: FechaHora;
+  hasta?: FechaHora;
+}
+
+/** Porcentaje de comisión y cargo fijo vigentes desde una fecha. */
+export interface Tarifa {
+  desde: FechaHora;
+  /** En puntos básicos: 12 % = 1200. */
+  porcentajeBp: number;
+  cargoFijo: Centavos;
+}
+
+export interface SaldoInicial {
+  monto: Centavos;
+  /** Los movimientos desde esta fecha (inclusive) se suman al saldo. */
+  fecha: FechaHora;
+}
+
+export interface Ajustes {
+  tarifas: Tarifa[];
+  /** IVA en puntos básicos: 19 % = 1900. */
+  ivaBp: number;
+  saldosIniciales: Record<Cuenta, SaldoInicial>;
+  deudaChaqueta: { monto: Centavos; fecha: FechaHora };
+  /** Minutos de diferencia permitidos al unir un viaje manual con uno importado. */
+  minutosVinculo: number;
+}
+
+export const AJUSTES_INICIALES: Ajustes = {
+  tarifas: [{ desde: '2000-01-01T00:00', porcentajeBp: 1200, cargoFijo: 20000 }],
+  ivaBp: 1900,
+  saldosIniciales: {
+    banco: { monto: 0, fecha: '2000-01-01T00:00' },
+    efectivo: { monto: 0, fecha: '2000-01-01T00:00' },
+    maxim: { monto: 0, fecha: '2000-01-01T00:00' },
+  },
+  deudaChaqueta: { monto: 6694500, fecha: '2026-12-14T21:53' },
+  minutosVinculo: 5,
+};

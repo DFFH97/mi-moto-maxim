@@ -1,0 +1,74 @@
+# Mi Moto Maxim
+
+App para el celular (PWA) que lleva los ingresos y gastos de un conductor de moto de Maxim Colombia.
+Funciona sin internet y **todo se guarda solo en tu celular**. No pide la contraseña de Maxim ni se
+conecta a sus servidores.
+
+## Qué hace (primera versión)
+
+- **Importar**: pegas la tabla «Historia de movimientos en la cuenta» de driver-latam.taxsee.com, revisas lo
+  que leyó la app y guardas. No repite lo que ya importaste.
+- **Agregar a mano**: viajes, propinas, gastos (gasolina, mantenimiento, peajes, comida, otros) y traslados
+  entre cuentas.
+- **Resumen** por día, semana (de lunes a domingo) y mes, con la ganancia.
+- **Movimientos** con filtros, exportación a Excel y copia de seguridad.
+- **Cuadre**: escribes el saldo real y te dice si coincide.
+
+## Reglas de dinero
+
+| Tipo en Maxim | Qué hace la app |
+|---|---|
+| Pago con la tarjeta bancaria (+) | Recarga: pasa de Banco a Saldo Maxim. No es ingreso. |
+| Comisión del sistema de pago (−) | Egreso «Costo de recarga». |
+| Cobro de IVA (−) | Egreso «IVA». |
+| Pedido (−) cuyo 19 % = un IVA del mismo minuto | Egreso «Comisión» + viaje «Calculado» = comisión ÷ 12 % + 200, en Efectivo. |
+| Pedido de −200 sin IVA | Egreso «Cargo fijo por viaje». |
+| Compensación de la cuenta adicional (−) | Egreso «Dotación». Baja la deuda de la chaqueta si es posterior al 14/12/2026 21:53. |
+| Compra de turno (−) | Egreso «Compra de turno». |
+| Pedido (+) o cualquier otro | «Por clasificar». Nunca se adivina. |
+
+Los montos se guardan en centavos enteros. El porcentaje y el cargo fijo se cambian en Ajustes con fecha de
+vigencia.
+
+## Para programadores
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+```bash
+npm run check
+```
+
+`npm run check` revisa formato y errores con Biome, revisa los tipos con TypeScript y corre las pruebas de
+las reglas contables (`src/domain/reglas.test.ts`). `npm run build` deja la app lista en `dist/`.
+
+- `src/domain/`: reglas de dinero, sin pantallas. Ahí están las pruebas.
+- `src/db.ts`: base de datos del celular (IndexedDB con Dexie).
+- `src/ui/`: pantallas en React.
+
+## Instalarla gratis en el celular
+
+1. Crea una cuenta gratis en GitHub y un repositorio nuevo (por ejemplo `mi-moto-maxim`).
+2. Sube esta carpeta a ese repositorio.
+3. Publica con **Netlify** (gratis): «Add new site» → «Import from GitHub» → elige el repositorio.
+   Comando de compilación: `npm run build`. Carpeta para publicar: `dist`. Te da una dirección como
+   `https://mi-moto-maxim.netlify.app`.
+   (También sirve GitHub Pages o Cloudflare Pages con los mismos datos.)
+4. En el celular **Android**, abre esa dirección en **Chrome** → menú ⋮ → **Instalar app** (o «Agregar a
+   pantalla principal»).
+   En **iPhone**, ábrela en **Safari** → botón Compartir → **Agregar a inicio**.
+5. Ábrela desde el ícono. Ya funciona sin internet.
+
+La dirección es pública, pero **tus datos no se suben**: se quedan solo en tu celular. Por eso, descarga
+una copia de seguridad cada semana (Ajustes → Descargar copia de seguridad) y guárdala en Drive o en tu
+correo. Si borras los datos del navegador o cambias de celular, la restauras desde ahí.
+
+## Segunda versión (pendiente)
+
+Leer capturas del historial de pedidos con OCR dentro del mismo celular (Tesseract), sin guardar
+direcciones ni teléfonos.
