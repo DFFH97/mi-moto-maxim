@@ -172,7 +172,9 @@ const ARCHIVO_REAL = new URL('./datos-privados/movimientos_maxim.csv', import.me
  * Prueba con el archivo real del conductor. El archivo NO se sube al repositorio público
  * (está en .gitignore), así que en GitHub esta parte se salta.
  */
-describe.skipIf(!existsSync(ARCHIVO_REAL))('Prueba con movimientos_maxim.csv', () => {
+const HAY_ARCHIVO_REAL = existsSync(ARCHIVO_REAL);
+
+describe.skipIf(!HAY_ARCHIVO_REAL)('Prueba con movimientos_maxim.csv', () => {
   const ajustes: Ajustes = {
     ...structuredClone(AJUSTES_INICIALES),
     saldosIniciales: {
@@ -180,7 +182,8 @@ describe.skipIf(!existsSync(ARCHIVO_REAL))('Prueba con movimientos_maxim.csv', (
       maxim: { monto: 24500, fecha: '2026-12-03T00:00' },
     },
   };
-  const r = importar(readFileSync(ARCHIVO_REAL, 'utf8'), ajustes);
+  // Vitest ejecuta este cuerpo aunque el bloque se salte: sin archivo, se lee un texto vacío.
+  const r = importar(HAY_ARCHIVO_REAL ? readFileSync(ARCHIVO_REAL, 'utf8') : '', ajustes);
   const s = resumir(r.nuevos, '2026-12-03T00:00', '2026-12-15T00:00');
 
   it('186 movimientos y 54 viajes', () => {
