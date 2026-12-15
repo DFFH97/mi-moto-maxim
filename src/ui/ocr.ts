@@ -47,6 +47,41 @@ async function prepararLector(base: string): Promise<Lector> {
   }
 }
 
+/** Ancho máximo con que se lee una captura: basta para el texto y gasta menos memoria. */
+const ANCHO_MAXIMO = 1440;
+
+/**
+ * Abre la imagen con el navegador (que entiende cualquier foto que el celular pueda mostrar) y la
+ * entrega al lector como PNG, que siempre sabe leer. Algunos celulares guardan las capturas en
+ * variantes de JPG que el lector no logra abrir por sí solo.
+ */
+async function imagenParaLeer(archivo: File): Promise<Blob> {
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = url;
+    await img.decode();
+    const escala = Math.min(1, ANCHO_MAXIMO / img.naturalWidth);
+    const lienzo = document.createElement('canvas');
+    lienzo.width = Math.round(img.naturalWidth * escala);
+    lienzo.height = Math.round(img.naturalHeight * escala);
+    const ctx = lienzo.getContext('2d');
+    if (!ctx) throw new Error('el navegador no permitió dibujar la imagen');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, lienzo.width, lienzo.height);
+    ctx.drawImage(img, 0, 0, lienzo.width, lienzo.height);
+    return await new Promise<Blob>((listo, falla) =>
+      lienzo.toBlob(
+        (b) => (b ? listo(b) : falla(new Error('no se pudo convertir la imagen'))),
+        'image/png',
+      ),
+    );
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function leerTextoCapturas(
   imagenes: readonly File[],
   alAvanzar: (mensaje: string) => void,
@@ -58,11 +93,18 @@ export async function leerTextoCapturas(
     const textos: string[] = [];
     for (const [i, imagen] of imagenes.entries()) {
       alAvanzar(`Leyendo captura ${i + 1} de ${imagenes.length}…`);
+      const cual = `la captura ${i + 1} (${imagen.type || 'sin tipo'}, ${Math.round(imagen.size / 1024)} KB)`;
+      let png: Blob;
       try {
-        const { data } = await lector.recognize(imagen);
+        png = await imagenParaLeer(imagen);
+      } catch (e) {
+        throw new ErrorOcr(`Abriendo ${cual}`, e);
+      }
+      try {
+        const { data } = await lector.recognize(png);
         textos.push(data.text);
       } catch (e) {
-        throw new ErrorOcr(`Leyendo la captura ${i + 1} (${imagen.type || 'sin tipo'})`, e);
+        throw new ErrorOcr(`Leyendo ${cual}`, e);
       }
     }
     return textos;

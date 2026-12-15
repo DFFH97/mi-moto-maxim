@@ -52,9 +52,11 @@ const LINEA_FECHA =
 
 /**
  * Renglón que es solo un precio: "$5100", "$5333.6". Puede traer al lado un ícono que el OCR lee
- * como 1 o 2 letras ("$5100 1", "$4800 *"). El OCR a veces confunde el signo $ con S.
+ * como 1 o 2 letras ("$5100 1", "$4800 *"). El OCR a veces confunde el signo $ con S, o con una
+ * imagen borrosa mete una letra suelta justo después del $ ("$a4800"); solo se acepta después del
+ * $ de verdad, para no confundir direcciones.
  */
-const LINEA_PRECIO = /^[$S§]\s?(\d+(?:[.,]\d{1,3})?)(?:\s+\S{1,2})?$/;
+const LINEA_PRECIO = /^(?:\$\s?[a-zA-Z]?|[S§])\s?(\d+(?:[.,]\d{1,3})?)(?:\s+\S{1,2})?$/;
 
 const quitarTildes = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '');
 const dos = (n: number) => String(n).padStart(2, '0');

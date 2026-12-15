@@ -68,6 +68,16 @@ describe('Leer el texto de una captura de "Mis pedidos"', () => {
     const c = leerTextoCaptura('S5333.6\nPedido cumplido l 3 enero 2027, 07:05');
     expect(c.tarjetas).toEqual([{ fecha: '2027-01-03T07:05', precio: 533360 }]);
   });
+
+  it('imagen borrosa: una letra suelta después del $ no impide leer el precio', () => {
+    const c = leerTextoCaptura('$a4800 *\nPedido cumplido / 15 diciembre 2026, 5:52');
+    expect(c.tarjetas).toEqual([{ fecha: '2026-12-15T05:52', precio: 480000 }]);
+  });
+
+  it('una dirección corta con S y números no se toma como precio', () => {
+    const c = leerTextoCaptura('Sa 12\nPedido cumplido / 15 diciembre 2026, 5:52');
+    expect(c.tarjetas).toEqual([]);
+  });
 });
 
 /** Un viaje de prueba. */
