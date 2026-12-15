@@ -9,7 +9,11 @@ conecta a sus servidores.
 - **Importar**: pegas la tabla «Historia de movimientos en la cuenta» de driver-latam.taxsee.com, o abres
   el archivo **PDF** o **CSV** donde la guardaste; revisas lo que leyó la app y guardas. No repite lo que ya importaste.
 - **Agregar a mano**: viajes, propinas, gastos (gasolina, mantenimiento, peajes, comida, otros) y traslados
-  entre cuentas.
+  entre cuentas. Un viaje puede ser de la **App Maxim** o de la **Calle** (por fuera de la app): los de calle
+  no tienen comisión, nunca se unen con viajes importados, no cambian el saldo Maxim y salen aparte en el
+  Resumen.
+- **Leer capturas de pedidos (OCR)**: en Importar eliges capturas de «Mis pedidos» de la app de Maxim y la
+  app lee la fecha y el precio de cada viaje para confirmar los precios «Calculados».
 - **Combustible diario**: en Inicio la app pregunta cuánto gastaste hoy en combustible (puedes sumar
   varias tanqueadas o marcar «No tanqueé»). Si en los últimos 7 días hubo un día con viajes y sin
   combustible anotado, también pregunta por ese día.
@@ -85,7 +89,17 @@ La dirección es pública, pero **tus datos no se suben**: se quedan solo en tu 
 una copia de seguridad cada semana (Ajustes → Descargar copia de seguridad) y guárdala en Drive o en tu
 correo. Si borras los datos del navegador o cambias de celular, la restauras desde ahí.
 
-## Segunda versión (pendiente)
+## Capturas de pedidos (OCR)
 
-Leer capturas del historial de pedidos con OCR dentro del mismo celular (Tesseract), sin guardar
-direcciones ni teléfonos.
+- Se leen dentro del celular con Tesseract. Los archivos del lector (unos 5 MB) se sirven desde la misma
+  página de la app (carpeta `ocr/`, copiada por `scripts/preparar-ocr.mjs` antes de `dev` y `build`) y no
+  se descargan al instalar: se bajan la primera vez que se usan y quedan guardados para usarlos sin
+  internet. Nunca se pide nada a otro servidor.
+- De cada tarjeta solo se toman la fecha y el precio. Las direcciones y la imagen no se guardan.
+- **No se releen viajes**: cada viaje guardado desde una captura queda marcado. Si otra captura lo vuelve a
+  mostrar (las capturas se solapan), no se cuenta otra vez. Tampoco se repite un viaje ya anotado a mano
+  con el mismo precio a 5 minutos o menos, ni uno que sale dos veces en la misma tanda.
+- Si hay un viaje «Calculado» a esa hora, se confirma con el precio de la captura. Si todavía no se
+  importó, queda como viaje nuevo y se une con su comisión al importar, sin duplicar el ingreso.
+- Las tarjetas cortadas (sin precio o sin fecha) y los pedidos cancelados se omiten con un aviso; los
+  avisos que otra captura resuelve no se muestran.

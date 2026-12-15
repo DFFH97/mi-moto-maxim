@@ -140,6 +140,11 @@ export interface Movimiento {
    * descuentos y nunca se une con un viaje importado.
    */
   deCalle?: true;
+  /**
+   * Solo viajes: el precio salió de una captura de "Mis pedidos" (OCR). Sirve para no volver a
+   * leer el mismo viaje cuando otra captura lo muestra de nuevo.
+   */
+  deCaptura?: true;
   /** En descuentos (comisión, IVA, cargo fijo): el viaje al que pertenecen. */
   viajeId?: string;
   nota?: string;

@@ -89,6 +89,10 @@ textarea {
   gap: 12px;
 }
 
+.tarjeta[hidden] {
+  display: none;
+}
+
 .tarjeta {
   background: var(--tarjeta);
   border-radius: 14px;

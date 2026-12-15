@@ -1,6 +1,8 @@
 node_modules
 dist
 *.local
+# Copias del lector OCR (se crean solas desde node_modules antes de dev y build).
+public/ocr/
 
 # Datos reales del conductor: nunca subirlos al repositorio público.
 src/domain/datos-privados/

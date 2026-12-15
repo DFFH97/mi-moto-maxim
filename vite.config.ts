@@ -11,7 +11,19 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       // ".mjs" incluye el lector de PDF, para que funcione también sin internet.
-      workbox: { globPatterns: ['**/*.{js,mjs,css,html,png,svg}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,mjs,css,html,png,svg}'],
+        // El lector OCR (unos 5 MB) no se descarga al instalar la app: se baja de la misma
+        // página la primera vez que se usa y queda guardado para usarlo sin internet.
+        globIgnores: ['ocr/**'],
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/ocr/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'lector-ocr' },
+          },
+        ],
+      },
       manifest: {
         name: 'Mi Moto Maxim',
         short_name: 'Mi Moto',

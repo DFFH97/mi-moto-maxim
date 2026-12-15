@@ -9,9 +9,18 @@ import {
   NOMBRE_CUENTA,
 } from '../domain/types';
 
-export function Tarjeta({ titulo, children }: { titulo?: string; children: ReactNode }) {
+export function Tarjeta({
+  titulo,
+  oculta = false,
+  children,
+}: {
+  titulo?: string;
+  /** Se oculta sin perder lo que tenga escrito. */
+  oculta?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <section className="tarjeta">
+    <section className="tarjeta" hidden={oculta}>
       {titulo && <h2>{titulo}</h2>}
       {children}
     </section>

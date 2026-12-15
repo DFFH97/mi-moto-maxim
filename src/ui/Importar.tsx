@@ -14,6 +14,7 @@ import {
   NOMBRE_CATEGORIA,
 } from '../domain/types';
 import { buscarViajeManual } from '../domain/viajes';
+import { Capturas } from './Capturas';
 import { Aviso, Pesos, Tarjeta } from './comunes';
 
 interface FilaRevision {
@@ -75,6 +76,7 @@ export function Importar({
   const [guardando, setGuardando] = useState(false);
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
   const [leyendoArchivo, setLeyendoArchivo] = useState(false);
+  const [revisandoCapturas, setRevisandoCapturas] = useState(false);
 
   async function abrirArchivo(archivo: File) {
     setErrorArchivo(null);
@@ -164,8 +166,8 @@ export function Importar({
   if (!filas) {
     return (
       <>
-        {resultado && <Aviso tono="ok">{resultado}</Aviso>}
-        <Tarjeta titulo="Importar de Maxim">
+        {resultado && !revisandoCapturas && <Aviso tono="ok">{resultado}</Aviso>}
+        <Tarjeta titulo="Importar de Maxim" oculta={revisandoCapturas}>
           <ol className="pasos">
             <li>
               Entra a <b>driver-latam.taxsee.com</b> desde el navegador.
@@ -220,6 +222,7 @@ export function Importar({
             </label>
           </div>
         </Tarjeta>
+        <Capturas ajustes={ajustes} movimientos={movimientos} alRevisar={setRevisandoCapturas} />
       </>
     );
   }
