@@ -45,6 +45,11 @@ que aparece en Comentarios. Si una fila llega sin comentario, se usa como respal
 | Tipo «Compra de turno» (−) | Egreso «Compra de turno». |
 | Cualquier otra cosa | «Por clasificar». Nunca se adivina. |
 
+**Repetidos:** al importar no se usa la columna # ni el orden de las filas (Maxim los cambia en cada
+consulta). Se compara Fecha, Importe, Tipo y Comentarios, y solo se agregan las filas nuevas. Si una fila
+ya guardada sigue «Por clasificar» (por ejemplo, de antes de una regla nueva) y vuelve a venir, se clasifica
+otra vez con las reglas actuales y reemplaza a la vieja.
+
 Los montos se guardan en centavos enteros. El porcentaje y el cargo fijo se cambian en Ajustes con fecha de
 vigencia.
 

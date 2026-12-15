@@ -129,6 +129,7 @@ export function construirImportacion(
     fecha: f.fecha,
     importe: f.importe,
     tipo: f.tipo,
+    ...(f.comentario ? { comentario: f.comentario } : {}),
     clave: claveFila(f),
     importacionId,
   }));

@@ -2,7 +2,11 @@ import { useState } from 'react';
 import { db, guardarImportacion, nuevoId } from '../db';
 import { clasificarFilas, deducirViajes, type FilaConCategoria } from '../domain/clasificar';
 import { formatoPesos, leerMonto, montoParaEditar } from '../domain/dinero';
-import { separarRepetidas } from '../domain/duplicados';
+import {
+  type GuardadasParaComparar,
+  prepararGuardadas,
+  separarRepetidas,
+} from '../domain/duplicados';
 import { ahoraColombia, esFechaHora, formatoFecha } from '../domain/fechas';
 import { categoriasPermitidas, construirImportacion } from '../domain/importar';
 import { leerTablaPegada } from '../domain/leerTabla';
@@ -26,6 +30,8 @@ interface FilaRevision {
   categoriaManual: boolean;
   aviso?: string;
   yaImportada: boolean;
+  /** Ya estaba guardada pero «Por clasificar»: al guardar, reemplaza al movimiento viejo. */
+  reemplaza?: { filaId: string; movimientoId: string };
   incluir: boolean;
 }
 
@@ -33,7 +39,7 @@ interface FilaRevision {
 function recalcular(
   filas: FilaRevision[],
   ajustes: Ajustes,
-  claves: string[],
+  guardadas: GuardadasParaComparar,
 ): { filas: FilaRevision[]; avisos: string[] } {
   const clasif = clasificarFilas(
     filas.map((f) => f.fila),
@@ -41,15 +47,29 @@ function recalcular(
   );
   const sep = separarRepetidas(
     filas.map((f) => f.fila),
-    claves,
+    guardadas.buenas,
   );
+  // Las que no estaban (bien) guardadas: ¿son alguna que quedó «Por clasificar»?
+  const restantes = filas.map((_, i) => i).filter((i) => !sep.yaImportada[i]);
+  const arreglo = separarRepetidas(
+    restantes.map((i) => filas[i]?.fila).filter((f) => f !== undefined),
+    guardadas.porArreglar.map((x) => x.fila),
+  );
+  const reemplazos = new Map<number, { filaId: string; movimientoId: string }>();
+  restantes.forEach((i, k) => {
+    const j = arreglo.coincide[k];
+    const viejo = j === null || j === undefined ? undefined : guardadas.porArreglar[j];
+    if (viejo) reemplazos.set(i, { filaId: viejo.fila.id, movimientoId: viejo.movimientoId });
+  });
   return {
     avisos: sep.avisos,
     filas: filas.map((f, i) => {
       const c = clasif[i];
       const yaImportada = sep.yaImportada[i] ?? false;
+      const reemplaza = reemplazos.get(i);
       return {
         ...f,
+        reemplaza,
         categoria: f.categoriaManual ? f.categoria : (c?.categoria ?? 'por_clasificar'),
         ...(c?.aviso && !f.categoriaManual ? { aviso: c.aviso } : { aviso: undefined }),
         // Las ya guardadas se apagan; si una corrección la vuelve nueva, se vuelve a encender.
@@ -71,7 +91,10 @@ export function Importar({
   const [filas, setFilas] = useState<FilaRevision[] | null>(null);
   const [problemas, setProblemas] = useState<string[]>([]);
   const [avisos, setAvisos] = useState<string[]>([]);
-  const [claves, setClaves] = useState<string[]>([]);
+  const [guardadas, setGuardadas] = useState<GuardadasParaComparar>({
+    buenas: [],
+    porArreglar: [],
+  });
   const [resultado, setResultado] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
@@ -98,8 +121,8 @@ export function Importar({
   async function leer(contenido: string = texto) {
     setResultado(null);
     const lectura = leerTablaPegada(contenido);
-    const guardadas = (await db.filas.toArray()).map((f) => f.clave);
-    setClaves(guardadas);
+    const filasGuardadas = prepararGuardadas(await db.filas.toArray(), movimientos);
+    setGuardadas(filasGuardadas);
     setProblemas(lectura.problemas);
     const r = recalcular(
       lectura.filas.map((fila, i) => ({
@@ -111,7 +134,7 @@ export function Importar({
         incluir: true,
       })),
       ajustes,
-      guardadas,
+      filasGuardadas,
     );
     setFilas(r.filas);
     setAvisos(r.avisos);
@@ -121,7 +144,7 @@ export function Importar({
     if (!filas) return;
     const nuevas = filas.map((f, j) => (j === i ? { ...f, ...cambio } : f));
     if (reclasificar) {
-      const r = recalcular(nuevas, ajustes, claves);
+      const r = recalcular(nuevas, ajustes, guardadas);
       setFilas(r.filas);
       setAvisos(r.avisos);
     } else {
@@ -146,11 +169,17 @@ export function Importar({
     setGuardando(true);
     try {
       const r = construirImportacion(aGuardar, movimientos, ajustes, nuevoId, ahoraColombia());
-      await guardarImportacion(r, repetidas);
+      const reemplazados = (filas ?? []).flatMap((f) =>
+        f.incluir && f.reemplaza ? [f.reemplaza] : [],
+      );
+      await guardarImportacion(r, repetidas, reemplazados);
       setResultado(
         `Listo: se guardaron ${aGuardar.length} filas nuevas y ${r.viajesCalculados} viajes calculados` +
           (r.viajesUnidos
             ? `; ${r.viajesUnidos} se unieron con viajes que ya habías escrito`
+            : '') +
+          (reemplazados.length
+            ? `; ${reemplazados.length} que estaban «Por clasificar» se volvieron a clasificar`
             : '') +
           (repetidas ? `. ${repetidas} filas ya estaban guardadas y no se repitieron.` : '.'),
       );
@@ -302,6 +331,9 @@ function FilaEditable({
       <div className="item-sub">{f.fila.tipo || '(sin tipo)'}</div>
       {f.fila.comentario && <div className="item-sub">{f.fila.comentario}</div>}
       {f.yaImportada && <div className="etiqueta">Ya estaba guardada</div>}
+      {f.reemplaza && (
+        <div className="etiqueta">Estaba «Por clasificar»: se vuelve a clasificar</div>
+      )}
       {f.aviso && <div className="item-aviso">⚠️ {f.aviso}</div>}
 
       <div className="item-controles">

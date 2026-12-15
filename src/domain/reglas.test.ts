@@ -2,12 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { clasificarFilas, deducirViajes, type FilaConCategoria } from './clasificar';
 import { calcularSaldos, deudaChaqueta, diferenciaCuadre, resumir } from './cuentas';
 import { formatoPesos, leerImporteApp, leerImporteWeb, leerMonto, porcentajeDe } from './dinero';
-import { claveFila, separarRepetidas } from './duplicados';
+import { prepararGuardadas, separarRepetidas } from './duplicados';
 import { leerFechaWeb, rangoPeriodo } from './fechas';
 import { construirImportacion } from './importar';
 import { leerTablaPegada } from './leerTabla';
 import { precioDesdeComision, tarifaVigente } from './tarifas';
-import { AJUSTES_INICIALES, type Ajustes, type FilaMaxim, type Movimiento } from './types';
+import {
+  AJUSTES_INICIALES,
+  type Ajustes,
+  type FilaGuardada,
+  type FilaMaxim,
+  type Movimiento,
+} from './types';
 import { registrarViajeManual } from './viajes';
 
 const AHORA = '2026-12-15T10:00';
@@ -345,7 +351,7 @@ describe('Duplicados entre importaciones', () => {
   const b: FilaMaxim = { fecha: '2026-12-14T07:15', importe: -56400, tipo: 'Pedido' };
 
   it('volver a pegar lo mismo no duplica nada', () => {
-    const r = separarRepetidas([a, b], [claveFila(a), claveFila(b)]);
+    const r = separarRepetidas([a, b], [a, b]);
     expect(r.yaImportada).toEqual([true, true]);
     expect(r.avisos).toEqual([]);
   });
@@ -357,8 +363,73 @@ describe('Duplicados entre importaciones', () => {
   });
 
   it('si antes había una y ahora vienen dos iguales, solo la segunda es nueva', () => {
-    const r = separarRepetidas([a, a], [claveFila(a)]);
+    const r = separarRepetidas([a, a], [a]);
     expect(r.yaImportada).toEqual([true, false]);
+  });
+
+  const conCom = (f: FilaMaxim, comentario: string): FilaMaxim => ({ ...f, comentario });
+
+  it('no usa el orden de las filas: la misma tabla en otro orden no duplica', () => {
+    const x = conCom(a, 'Deducción del cliente, ID 1157300149');
+    const y = conCom(b, 'Intereses sobre el pedido ID 1157300149');
+    expect(separarRepetidas([y, x], [x, y]).yaImportada).toEqual([true, true]);
+  });
+
+  it('mismo minuto, importe y tipo pero otro comentario: es un movimiento distinto', () => {
+    const viejo = conCom(a, 'Deducción del cliente, ID 111111111');
+    const nuevo = conCom(a, 'Deducción del cliente, ID 222222222');
+    expect(separarRepetidas([viejo, nuevo], [viejo]).yaImportada).toEqual([true, false]);
+  });
+
+  it('el comentario partido en renglones (PDF) o con otras tildes cuenta como el mismo', () => {
+    const csv = conCom(b, 'Intereses sobre el pedido ID 11573001490225951');
+    const pdf = conCom(b, 'Intereses sobre el\npedido ID 1157300149\n0225951');
+    expect(separarRepetidas([pdf], [csv]).yaImportada).toEqual([true]);
+  });
+
+  it('las filas viejas toman el comentario de su movimiento y se separan las «Por clasificar»', () => {
+    const filas: FilaGuardada[] = [
+      { ...a, id: 'f1', clave: 'x', importacionId: 'i' },
+      { ...b, id: 'f2', clave: 'y', importacionId: 'i' },
+    ];
+    const base = { cuenta: 'maxim', origen: 'importado', creadoEn: AHORA } as const;
+    const movs: Movimiento[] = [
+      {
+        ...base,
+        id: 'm1',
+        fecha: a.fecha,
+        monto: 20000,
+        categoria: 'cargo_fijo',
+        filaId: 'f1',
+        comentarioMaxim: 'Deducción del cliente, ID 9',
+      },
+      {
+        ...base,
+        id: 'm2',
+        fecha: b.fecha,
+        monto: 56400,
+        categoria: 'por_clasificar',
+        filaId: 'f2',
+        comentarioMaxim: 'Intereses sobre el pedido ID 9',
+      },
+    ];
+    const g = prepararGuardadas(filas, movs);
+    expect(g.buenas.map((f) => f.comentario)).toEqual(['Deducción del cliente, ID 9']);
+    expect(g.porArreglar).toEqual([
+      { fila: { ...filas[1], comentario: 'Intereses sobre el pedido ID 9' }, movimientoId: 'm2' },
+    ]);
+    const nueva = conCom(b, 'Intereses sobre el pedido ID 9');
+    const r = separarRepetidas(
+      [nueva],
+      g.porArreglar.map((x) => x.fila),
+    );
+    expect(r.coincide).toEqual([0]);
+  });
+
+  it('una fila guardada sin comentario se reconoce por fecha, importe y tipo', () => {
+    expect(separarRepetidas([conCom(a, 'Deducción del cliente, ID 1')], [a]).yaImportada).toEqual([
+      true,
+    ]);
   });
 });
 

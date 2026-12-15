@@ -1,8 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { describe, expect, it } from 'vitest';
+import { clasificarFilas } from './clasificar';
+import { separarRepetidas } from './duplicados';
 import { leerTablaPegada } from './leerTabla';
 import { pedazosDelPdf, type TextoPosicionado, textoDePaginas } from './textoPdf';
+import { AJUSTES_INICIALES } from './types';
 
 /** Lee un PDF con pdf.js igual que la app, y luego la tabla. */
 async function leerPdf(ruta: URL) {
@@ -110,4 +113,21 @@ describe.skipIf(!HAY_PRIVADOS)('PDF con movimientos_maxim (datos reales)', () =>
       expect(leido.filas).toEqual(esperado.filas);
     },
   );
+});
+
+const HAY_PDF_15 = existsSync(new URL('real-2026-12-15.pdf', PRIVADOS));
+
+describe.skipIf(!HAY_PDF_15)('PDF del 15/12 sobre lo ya importado del CSV (datos reales)', () => {
+  it('201 filas: 186 ya estaban (sin usar # ni el orden) y 15 nuevas, nada por clasificar', async () => {
+    const leido = await leerPdf(new URL('real-2026-12-15.pdf', PRIVADOS));
+    const csv = leerCsv(new URL('movimientos_maxim.csv', PRIVADOS));
+    expect(leido.problemas).toEqual([]);
+    expect(leido.filas).toHaveLength(201);
+    const sep = separarRepetidas(leido.filas, csv.filas);
+    expect(sep.yaImportada.filter(Boolean)).toHaveLength(186);
+    const nuevas = leido.filas.filter((_, i) => !sep.yaImportada[i]);
+    expect(nuevas.every((f) => f.fecha.startsWith('2026-12-15'))).toBe(true);
+    const clasif = clasificarFilas(leido.filas, AJUSTES_INICIALES);
+    expect(clasif.filter((c) => c.categoria === 'por_clasificar')).toEqual([]);
+  });
 });

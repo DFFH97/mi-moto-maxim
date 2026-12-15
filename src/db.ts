@@ -69,8 +69,12 @@ export async function guardarAjustes(ajustes: Ajustes): Promise<void> {
 export async function guardarImportacion(
   r: ResultadoImportacion,
   repetidas: number,
+  /** Movimientos «Por clasificar» viejos (y su fila) que se reemplazan por los de esta importación. */
+  reemplazados: readonly { filaId: string; movimientoId: string }[] = [],
 ): Promise<void> {
   await db.transaction('rw', db.movimientos, db.filas, db.importaciones, async () => {
+    await db.movimientos.bulkDelete(reemplazados.map((x) => x.movimientoId));
+    await db.filas.bulkDelete(reemplazados.map((x) => x.filaId));
     await db.importaciones.add({ ...r.importacion, filasRepetidas: repetidas });
     await db.filas.bulkAdd(r.filas);
     await db.movimientos.bulkAdd(r.nuevos);
