@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { descuentosEstimados } from '../domain/chaqueta';
 import { combustiblePorViaje, resumenPorDia } from '../domain/combustible';
 import { resumir } from '../domain/cuentas';
 import { formatoPesos } from '../domain/dinero';
@@ -9,7 +10,7 @@ import {
   type Periodo,
   rangoPeriodo,
 } from '../domain/fechas';
-import { type Categoria, type Movimiento, NOMBRE_CATEGORIA } from '../domain/types';
+import { type Ajustes, type Categoria, type Movimiento, NOMBRE_CATEGORIA } from '../domain/types';
 import { Aviso, Pesos, Segmentado, Tarjeta } from './comunes';
 
 function ListaCategorias({
@@ -38,11 +39,60 @@ function ListaCategorias({
   );
 }
 
+/** Lo que Maxim todavía va a descontar por viajes que aún no aparecen en lo importado. */
+function DescuentosPorLlegar({
+  d,
+  ganancia,
+}: {
+  d: ReturnType<typeof descuentosEstimados>;
+  ganancia: number;
+}) {
+  return (
+    <div className="por-llegar">
+      <p className="sub">
+        Maxim todavía no descuenta{' '}
+        {d.viajes === 0
+          ? 'el abono de la chaqueta'
+          : d.viajes === 1
+            ? '1 viaje'
+            : `${d.viajes} viajes`}{' '}
+        de este periodo. Cálculo de lo que va a descontar:
+      </p>
+      <dl className="pares">
+        {d.comision > 0 && (
+          <>
+            <dt>Comisión</dt>
+            <dd>{formatoPesos(d.comision)}</dd>
+            <dt>IVA de la comisión</dt>
+            <dd>{formatoPesos(d.iva)}</dd>
+            <dt>Cargo fijo</dt>
+            <dd>{formatoPesos(d.cargoFijo)}</dd>
+          </>
+        )}
+        {d.chaqueta > 0 && (
+          <>
+            <dt>Abono chaqueta</dt>
+            <dd>{formatoPesos(d.chaqueta)}</dd>
+          </>
+        )}
+        <dt>Total por descontar</dt>
+        <dd>{formatoPesos(d.total)}</dd>
+        <dt>Ganancia estimada</dt>
+        <dd>
+          <Pesos valor={ganancia - d.total} signo />
+        </dd>
+      </dl>
+    </div>
+  );
+}
+
 export function Resumen({
   movimientos,
+  ajustes,
   diasSinTanquear,
 }: {
   movimientos: Movimiento[];
+  ajustes: Ajustes;
   /** Días marcados como "no tanqueé": no se muestran como "Sin anotar". */
   diasSinTanquear: readonly string[];
 }) {
@@ -53,6 +103,10 @@ export function Resumen({
   const porDia = useMemo(
     () => resumenPorDia(movimientos, desde, hasta),
     [movimientos, desde, hasta],
+  );
+  const porLlegar = useMemo(
+    () => descuentosEstimados(movimientos, ajustes, desde, hasta),
+    [movimientos, ajustes, desde, hasta],
   );
   const combustible = r.egresosPorCategoria.gasolina ?? 0;
 
@@ -118,6 +172,7 @@ export function Resumen({
           <dt>Descontado por Maxim</dt>
           <dd>{formatoPesos(r.descuentosMaxim)}</dd>
         </dl>
+        {porLlegar.total > 0 && <DescuentosPorLlegar d={porLlegar} ganancia={r.ganancia} />}
         {r.traslados > 0 && (
           <p className="sub">
             Recargas y traslados: {formatoPesos(r.traslados)}. No son ingreso ni gasto, solo cambian

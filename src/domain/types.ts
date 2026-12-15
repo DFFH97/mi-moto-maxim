@@ -178,8 +178,10 @@ export interface Importacion {
 /** Porcentaje de comisión y cargo fijo vigentes desde una fecha. */
 export interface Tarifa {
   desde: FechaHora;
-  /** En puntos básicos: 12 % = 1200. */
+  /** Comisión con chaqueta (pasando fotocontrol), en puntos básicos: 12 % = 1200. */
   porcentajeBp: number;
+  /** Comisión sin chaqueta: 20 % = 2000. Si falta (ajustes viejos) se usa 20 %. */
+  porcentajeSinChaquetaBp?: number;
   cargoFijo: Centavos;
 }
 
@@ -195,6 +197,12 @@ export interface Ajustes {
   ivaBp: number;
   saldosIniciales: Record<Cuenta, SaldoInicial>;
   deudaChaqueta: { monto: Centavos; fecha: FechaHora };
+  /**
+   * Si la persona tiene la chaqueta (y pasa fotocontrol con ella) desde una fecha. Con chaqueta la
+   * comisión es la normal (12 %) y Maxim descuenta un abono por la chaqueta (5 % del valor de los
+   * viajes del día) hasta terminar de pagarla. Sin chaqueta la comisión es la de "sin chaqueta".
+   */
+  chaqueta: { tiene: boolean; desde: FechaHora; abonoBp: number };
   /** Minutos de diferencia permitidos al unir un viaje manual con uno importado. */
   minutosVinculo: number;
   /** Días ("AAAA-MM-DD") en que la persona dijo que no tanqueó: la app deja de preguntar. */
@@ -202,7 +210,14 @@ export interface Ajustes {
 }
 
 export const AJUSTES_INICIALES: Ajustes = {
-  tarifas: [{ desde: '2000-01-01T00:00', porcentajeBp: 1200, cargoFijo: 20000 }],
+  tarifas: [
+    {
+      desde: '2000-01-01T00:00',
+      porcentajeBp: 1200,
+      porcentajeSinChaquetaBp: 2000,
+      cargoFijo: 20000,
+    },
+  ],
   ivaBp: 1900,
   saldosIniciales: {
     banco: { monto: 0, fecha: '2000-01-01T00:00' },
@@ -212,6 +227,7 @@ export const AJUSTES_INICIALES: Ajustes = {
   // Chaqueta: valor inicial 80.000. Los abonos desde el 03/12/2026 la reducen
   // (al 14/12/2026 iban 13.055 abonados y quedaban 66.945 pendientes).
   deudaChaqueta: { monto: 8000000, fecha: '2026-12-03T00:00' },
+  chaqueta: { tiene: true, desde: '2000-01-01T00:00', abonoBp: 500 },
   minutosVinculo: 5,
   diasSinTanquear: [],
 };

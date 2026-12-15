@@ -607,3 +607,9 @@ textarea {
   opacity: 0.8;
   word-break: break-word;
 }
+
+.por-llegar {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--borde);
+}

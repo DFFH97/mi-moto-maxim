@@ -70,7 +70,11 @@ export function App() {
             {pantalla === 'importar' && <Importar ajustes={ajustes} movimientos={movimientos} />}
             {pantalla === 'agregar' && <Agregar ajustes={ajustes} movimientos={movimientos} />}
             {pantalla === 'resumen' && (
-              <Resumen movimientos={movimientos} diasSinTanquear={ajustes.diasSinTanquear} />
+              <Resumen
+                movimientos={movimientos}
+                ajustes={ajustes}
+                diasSinTanquear={ajustes.diasSinTanquear}
+              />
             )}
             {pantalla === 'movimientos' && (
               <Movimientos movimientos={movimientos} filtro={filtro} setFiltro={setFiltro} />

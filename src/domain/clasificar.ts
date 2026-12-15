@@ -1,6 +1,6 @@
 import { porcentajeDe } from './dinero';
 import { minutosEntre } from './fechas';
-import { precioDesdeComision, tarifaVigente } from './tarifas';
+import { precioDesdeComision, tarifaVigente, tieneChaquetaEn } from './tarifas';
 import type { Ajustes, Categoria, Centavos, FechaHora, FilaMaxim } from './types';
 
 /**
@@ -253,7 +253,7 @@ export function deducirViajes(
     if (cargo >= 0) usados.add(cargo);
     viajes.push({
       fecha: f.fecha,
-      precio: precioDesdeComision(f.importe, tarifa),
+      precio: precioDesdeComision(f.importe, tarifa, tieneChaquetaEn(ajustes, f.fecha)),
       comision: i,
       ...(iva >= 0 ? { iva } : {}),
       ...(cargo >= 0 ? { cargoFijo: cargo } : {}),
@@ -279,7 +279,11 @@ function deducirPorPedido(filas: readonly FilaConCategoria[], ajustes: Ajustes):
     const cargo = indices.find((i) => filas[i]?.categoria === 'cargo_fijo');
     viajes.push({
       fecha: f.fecha,
-      precio: precioDesdeComision(f.importe, tarifaVigente(ajustes.tarifas, f.fecha)),
+      precio: precioDesdeComision(
+        f.importe,
+        tarifaVigente(ajustes.tarifas, f.fecha),
+        tieneChaquetaEn(ajustes, f.fecha),
+      ),
       comision,
       ...(iva !== undefined ? { iva } : {}),
       ...(cargo !== undefined ? { cargoFijo: cargo } : {}),

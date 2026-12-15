@@ -33,7 +33,7 @@ que aparece en Comentarios. Si una fila llega sin comentario, se usa como respal
 
 | Comentarios (o Tipo) | Qué hace la app |
 |---|---|
-| «Intereses sobre el pedido» | Egreso «Comisión». Con ella se calcula el viaje: comisión ÷ 12 % + 200, en Efectivo y marcado «Calculado». |
+| «Intereses sobre el pedido» | Egreso «Comisión». Con ella se calcula el viaje: comisión ÷ 12 % + 200 (÷ 20 % sin chaqueta), en Efectivo y marcado «Calculado». |
 | «IVA a la comisión» | Egreso «IVA». |
 | «Deducción del cliente» | Egreso «Cargo fijo por viaje». |
 | «Cashback al cliente» | Egreso «Cashback al cliente». |
@@ -47,6 +47,20 @@ que aparece en Comentarios. Si una fila llega sin comentario, se usa como respal
 
 Los montos se guardan en centavos enteros. El porcentaje y el cargo fijo se cambian en Ajustes con fecha de
 vigencia.
+
+### Chaqueta
+
+- **Con chaqueta** (pasando fotocontrol con ella) la comisión es 12 %. Además, cada día a las 19:33 Maxim
+  descuenta un abono a la chaqueta: **5 % del valor de los viajes por la app de ese día** (más los abonos de
+  deuda de clientes). Viene como «Comisión adicional por los pedidos por DD.MM.AAAA». Cuando la chaqueta
+  queda paga deja de cobrarse.
+- **Sin chaqueta** la comisión es 20 % y no hay abono.
+- En Ajustes → Chaqueta se indica si la tienes, desde cuándo, el porcentaje del abono y la deuda.
+- En Inicio se ve la deuda pendiente, lo que falta por cobrar de días aún no importados, cuántos días de
+  trabajo faltan al ritmo actual y los días en que Maxim cobró distinto del 5 %.
+- En Resumen, los viajes que registraste a mano o por captura y que Maxim aún no descuenta muestran un
+  **cálculo** de comisión, IVA, cargo fijo y abono de chaqueta, y la ganancia estimada.
+- Los viajes de calle no pagan comisión ni chaqueta.
 
 ## Para programadores
 

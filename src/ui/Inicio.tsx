@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { calcularSaldos, deudaChaqueta, diferenciaCuadre, resumir } from '../domain/cuentas';
+import { estadoChaqueta } from '../domain/chaqueta';
+import { calcularSaldos, diferenciaCuadre, resumir } from '../domain/cuentas';
 import { formatoPesos } from '../domain/dinero';
 import { ahoraColombia, diasEntre, formatoFecha, rangoPeriodo } from '../domain/fechas';
 import {
@@ -30,7 +31,7 @@ export function Inicio({
     [movimientos, hoy.desde, hoy.hasta],
   );
   const saldos = useMemo(() => calcularSaldos(movimientos, ajustes), [movimientos, ajustes]);
-  const chaqueta = useMemo(() => deudaChaqueta(movimientos, ajustes), [movimientos, ajustes]);
+  const chaqueta = useMemo(() => estadoChaqueta(movimientos, ajustes), [movimientos, ajustes]);
   const porClasificar = movimientos.filter((m) => m.categoria === 'por_clasificar').length;
   const calculados = movimientos.filter((m) => m.estadoViaje === 'calculado').length;
 
@@ -94,15 +95,67 @@ export function Inicio({
         <Cuadre saldos={saldos} />
       </Tarjeta>
 
-      <Tarjeta titulo="Deuda de la chaqueta">
-        <p className="grande">{formatoPesos(chaqueta.pendiente)}</p>
+      <TarjetaChaqueta chaqueta={chaqueta} ajustes={ajustes} />
+    </>
+  );
+}
+
+function TarjetaChaqueta({
+  chaqueta,
+  ajustes,
+}: {
+  chaqueta: ReturnType<typeof estadoChaqueta>;
+  ajustes: Ajustes;
+}) {
+  if (!chaqueta.tiene) {
+    return (
+      <Tarjeta titulo="Chaqueta">
         <p className="sub">
-          Pendiente de {formatoPesos(ajustes.deudaChaqueta.monto)}. Abonado desde el{' '}
-          {formatoFecha(ajustes.deudaChaqueta.fecha)}: {formatoPesos(chaqueta.abonado)}. En la
-          ganancia solo se resta lo que Maxim ya descontó.
+          Sin chaqueta Maxim cobra más comisión (20 % en vez de 12 %). Si ya la tienes, márcalo en
+          Ajustes.
         </p>
       </Tarjeta>
-    </>
+    );
+  }
+  const abono = `${ajustes.chaqueta.abonoBp / 100}`.replace('.', ',');
+  return (
+    <Tarjeta titulo="Deuda de la chaqueta">
+      <p className="grande">{formatoPesos(chaqueta.pendiente)}</p>
+      <p className="sub">
+        Pendiente de {formatoPesos(ajustes.deudaChaqueta.monto)}. Abonado desde el{' '}
+        {formatoFecha(ajustes.deudaChaqueta.fecha)}: {formatoPesos(chaqueta.abonado)}.
+      </p>
+      {chaqueta.porCobrar > 0 && (
+        <p className="sub">
+          Maxim todavía va a cobrar unos {formatoPesos(chaqueta.porCobrar)} por días que no has
+          importado ({abono} % de esos viajes). Quedaría en{' '}
+          {formatoPesos(chaqueta.pendienteEstimado)}.
+        </p>
+      )}
+      {chaqueta.pendienteEstimado === 0 ? (
+        <p className="sub">¡Chaqueta paga! Maxim ya no debe cobrar el abono.</p>
+      ) : (
+        chaqueta.diasParaTerminar !== null && (
+          <p className="sub">
+            Abonas en promedio {formatoPesos(chaqueta.promedioDiario)} por día trabajado: te faltan
+            unos {chaqueta.diasParaTerminar} días de trabajo para terminar de pagarla.
+          </p>
+        )
+      )}
+      {chaqueta.diferencias.length > 0 && (
+        <Aviso tono="alerta">
+          <p>Días en que Maxim cobró distinto del {abono} % de los viajes:</p>
+          <ul>
+            {chaqueta.diferencias.map((d) => (
+              <li key={d.dia}>
+                {formatoFecha(d.dia, false)}: cobró {formatoPesos(d.cobrado ?? 0)}, se esperaba{' '}
+                {formatoPesos(d.esperado)}
+              </li>
+            ))}
+          </ul>
+        </Aviso>
+      )}
+    </Tarjeta>
   );
 }
 

@@ -10,7 +10,7 @@ import {
   NOMBRE_CUENTA,
   type Tarifa,
 } from '../domain/types';
-import { Aviso, CampoFecha, CampoMonto, Tarjeta } from './comunes';
+import { Aviso, CampoFecha, CampoMonto, Segmentado, Tarjeta } from './comunes';
 import { descargar } from './datos';
 import { exportarExcel } from './excel';
 
@@ -34,12 +34,17 @@ export function PantallaAjustes({
       ...borrador.tarifas.map((t) => t.desde),
       ...CUENTAS.map((c) => borrador.saldosIniciales[c].fecha),
       borrador.deudaChaqueta.fecha,
+      borrador.chaqueta.desde,
     ];
     if (!fechas.every(esFechaHora)) {
       setMensaje({ tono: 'error', texto: 'Hay una fecha incompleta. Revisa fecha y hora.' });
       return;
     }
-    if (borrador.tarifas.some((t) => t.porcentajeBp <= 0 || t.porcentajeBp >= 10000)) {
+    const porcentajes = [
+      ...borrador.tarifas.flatMap((t) => [t.porcentajeBp, t.porcentajeSinChaquetaBp ?? 2000]),
+      borrador.chaqueta.abonoBp,
+    ];
+    if (porcentajes.some((bp) => bp <= 0 || bp >= 10000)) {
       setMensaje({ tono: 'error', texto: 'El porcentaje debe estar entre 0 y 100.' });
       return;
     }
@@ -123,6 +128,7 @@ export function PantallaAjustes({
                 {
                   desde: ahoraColombia(),
                   porcentajeBp: ultima?.porcentajeBp ?? 1200,
+                  porcentajeSinChaquetaBp: ultima?.porcentajeSinChaquetaBp ?? 2000,
                   cargoFijo: ultima?.cargoFijo ?? 20000,
                 },
               ],
@@ -133,25 +139,64 @@ export function PantallaAjustes({
         </button>
       </Tarjeta>
 
-      <Tarjeta titulo="Deuda de la chaqueta">
-        <CampoMonto
-          etiqueta="Valor inicial de la deuda"
-          valor={borrador.deudaChaqueta.monto}
-          onCambio={(v) =>
-            v !== null &&
-            setBorrador({ ...borrador, deudaChaqueta: { ...borrador.deudaChaqueta, monto: v } })
-          }
-        />
-        <CampoFecha
-          etiqueta="Desde esta fecha y hora"
-          valor={borrador.deudaChaqueta.fecha}
-          onCambio={(f) =>
-            setBorrador({ ...borrador, deudaChaqueta: { ...borrador.deudaChaqueta, fecha: f } })
-          }
-        />
+      <Tarjeta titulo="Chaqueta">
         <p className="sub">
-          Los abonos («Compensación de la cuenta adicional») posteriores a esa fecha y hora reducen
-          la deuda, por su valor real. Ejemplo: 80.000 desde el 03/12/2026.
+          Con chaqueta (pasando fotocontrol con ella) Maxim cobra la comisión normal (12 %) y cada
+          día descuenta un abono para pagarla (5 % del valor de los viajes). Sin chaqueta cobra la
+          comisión sin chaqueta (20 %). Cuando terminas de pagarla deja de cobrar el abono.
+        </p>
+        <Segmentado
+          etiqueta="¿Tienes chaqueta?"
+          valor={borrador.chaqueta.tiene ? 'si' : 'no'}
+          onCambio={(v) =>
+            setBorrador({ ...borrador, chaqueta: { ...borrador.chaqueta, tiene: v === 'si' } })
+          }
+          opciones={[
+            { valor: 'si', texto: 'Sí' },
+            { valor: 'no', texto: 'No' },
+          ]}
+        />
+        {borrador.chaqueta.tiene && (
+          <>
+            <CampoFecha
+              etiqueta="La tengo desde"
+              valor={borrador.chaqueta.desde}
+              onCambio={(f) =>
+                setBorrador({ ...borrador, chaqueta: { ...borrador.chaqueta, desde: f } })
+              }
+            />
+            <CampoPorcentaje
+              etiqueta="Abono diario a la chaqueta (%)"
+              valorBp={borrador.chaqueta.abonoBp}
+              ayuda="Porcentaje del valor de los viajes del día. Ejemplo: 5"
+              onCambio={(abonoBp) =>
+                setBorrador({ ...borrador, chaqueta: { ...borrador.chaqueta, abonoBp } })
+              }
+            />
+            <CampoMonto
+              etiqueta="Valor inicial de la deuda"
+              valor={borrador.deudaChaqueta.monto}
+              onCambio={(v) =>
+                v !== null &&
+                setBorrador({ ...borrador, deudaChaqueta: { ...borrador.deudaChaqueta, monto: v } })
+              }
+            />
+            <CampoFecha
+              etiqueta="Desde esta fecha y hora"
+              valor={borrador.deudaChaqueta.fecha}
+              onCambio={(f) =>
+                setBorrador({ ...borrador, deudaChaqueta: { ...borrador.deudaChaqueta, fecha: f } })
+              }
+            />
+            <p className="sub">
+              Los abonos («Compensación de la cuenta adicional») posteriores a esa fecha y hora
+              reducen la deuda, por su valor real. Ejemplo: 80.000 desde el 03/12/2026.
+            </p>
+          </>
+        )}
+        <p className="sub">
+          Lo que ya está importado no se recalcula: si cambias esto, revisa los precios de esos
+          viajes.
         </p>
       </Tarjeta>
 
@@ -189,7 +234,6 @@ function EditorTarifa({
   onCambio: (t: Tarifa) => void;
   onBorrar: () => void;
 }) {
-  const [porcentaje, setPorcentaje] = useState(String(tarifa.porcentajeBp / 100).replace('.', ','));
   return (
     <fieldset className="grupo">
       <legend>Desde {formatoFecha(tarifa.desde)}</legend>
@@ -198,19 +242,18 @@ function EditorTarifa({
         valor={tarifa.desde}
         onCambio={(f) => onCambio({ ...tarifa, desde: f })}
       />
-      <label className="campo">
-        <span>Porcentaje de comisión (%)</span>
-        <input
-          inputMode="decimal"
-          value={porcentaje}
-          onChange={(e) => {
-            setPorcentaje(e.target.value);
-            const centavos = leerMonto(e.target.value);
-            if (centavos !== null && centavos > 0) onCambio({ ...tarifa, porcentajeBp: centavos });
-          }}
-        />
-        <small>Ejemplo: 12</small>
-      </label>
+      <CampoPorcentaje
+        etiqueta="Comisión con chaqueta (%)"
+        valorBp={tarifa.porcentajeBp}
+        ayuda="Ejemplo: 12"
+        onCambio={(porcentajeBp) => onCambio({ ...tarifa, porcentajeBp })}
+      />
+      <CampoPorcentaje
+        etiqueta="Comisión sin chaqueta (%)"
+        valorBp={tarifa.porcentajeSinChaquetaBp ?? 2000}
+        ayuda="Ejemplo: 20"
+        onCambio={(porcentajeSinChaquetaBp) => onCambio({ ...tarifa, porcentajeSinChaquetaBp })}
+      />
       <CampoMonto
         etiqueta="Cargo fijo por viaje"
         valor={tarifa.cargoFijo}
@@ -223,6 +266,36 @@ function EditorTarifa({
         </button>
       )}
     </fieldset>
+  );
+}
+
+/** Campo de porcentaje: se escribe "12" o "12,5" y se guarda en puntos básicos (1200). */
+function CampoPorcentaje({
+  etiqueta,
+  valorBp,
+  ayuda,
+  onCambio,
+}: {
+  etiqueta: string;
+  valorBp: number;
+  ayuda: string;
+  onCambio: (bp: number) => void;
+}) {
+  const [texto, setTexto] = useState(String(valorBp / 100).replace('.', ','));
+  return (
+    <label className="campo">
+      <span>{etiqueta}</span>
+      <input
+        inputMode="decimal"
+        value={texto}
+        onChange={(e) => {
+          setTexto(e.target.value);
+          const bp = leerMonto(e.target.value);
+          if (bp !== null && bp > 0) onCambio(bp);
+        }}
+      />
+      <small>{ayuda}</small>
+    </label>
   );
 }
 
