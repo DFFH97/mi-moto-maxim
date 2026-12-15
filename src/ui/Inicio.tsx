@@ -120,18 +120,27 @@ function TarjetaChaqueta({
   const abono = `${ajustes.chaqueta.abonoBp / 100}`.replace('.', ',');
   return (
     <Tarjeta titulo="Deuda de la chaqueta">
-      <p className="grande">{formatoPesos(chaqueta.pendiente)}</p>
-      <p className="sub">
-        Pendiente de {formatoPesos(ajustes.deudaChaqueta.monto)}. Abonado desde el{' '}
-        {formatoFecha(ajustes.deudaChaqueta.fecha)}: {formatoPesos(chaqueta.abonado)}.
+      <p className="grande">
+        <Pesos valor={-chaqueta.pendienteEstimado} signo />
       </p>
-      {chaqueta.porCobrar > 0 && (
-        <p className="sub">
-          Maxim todavía va a cobrar unos {formatoPesos(chaqueta.porCobrar)} por días que no has
-          importado ({abono} % de esos viajes). Quedaría en{' '}
-          {formatoPesos(chaqueta.pendienteEstimado)}.
-        </p>
-      )}
+      <p className="sub">
+        Lo que debes en este momento. Baja con cada viaje por la app: el {abono} % de cada viaje va
+        a la chaqueta.
+      </p>
+      <dl className="pares">
+        <dt>Deuda inicial ({formatoFecha(ajustes.deudaChaqueta.fecha, false)})</dt>
+        <dd>{formatoPesos(ajustes.deudaChaqueta.monto)}</dd>
+        <dt>Ya descontado por Maxim</dt>
+        <dd>{formatoPesos(chaqueta.abonado)}</dd>
+        {chaqueta.porCobrar > 0 && (
+          <>
+            <dt>De viajes que Maxim aún no descuenta</dt>
+            <dd>{formatoPesos(chaqueta.porCobrar)}</dd>
+            <dt>Según lo ya descontado</dt>
+            <dd>{formatoPesos(-chaqueta.pendiente)}</dd>
+          </>
+        )}
+      </dl>
       {chaqueta.pendienteEstimado === 0 ? (
         <p className="sub">¡Chaqueta paga! Maxim ya no debe cobrar el abono.</p>
       ) : (

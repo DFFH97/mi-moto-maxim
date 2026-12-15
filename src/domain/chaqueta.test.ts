@@ -87,7 +87,7 @@ describe('Abono de la chaqueta (5 % de los viajes del día)', () => {
     expect(e.pendiente).toBe(50000);
     expect(e.porCobrar).toBe(30000);
     expect(e.pendienteEstimado).toBe(20000);
-    expect(e.promedioDiario).toBe(40000);
+    expect(e.promedioDiario).toBe(50000);
     expect(e.diasParaTerminar).toBe(1);
   });
 

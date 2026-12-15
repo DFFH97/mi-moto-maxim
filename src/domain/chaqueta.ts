@@ -96,7 +96,9 @@ export function estadoChaqueta(movs: readonly Movimiento[], ajustes: Ajustes): E
   const porCobrar = dias.reduce((s, d) => s + (d.cobrado === null ? d.esperado : 0), 0);
   const pendiente = Math.max(0, ajustes.deudaChaqueta.monto - abonado);
   const pendienteEstimado = Math.max(0, pendiente - porCobrar);
-  const valores = dias.map((d) => d.cobrado ?? d.esperado).filter((v) => v > 0);
+  // El promedio usa los días que Maxim ya cobró (completos); si aún no hay, los estimados.
+  const cobrados = dias.flatMap((d) => (d.cobrado ? [d.cobrado] : []));
+  const valores = cobrados.length ? cobrados : dias.map((d) => d.esperado).filter((v) => v > 0);
   const promedioDiario = valores.length
     ? Math.round(valores.reduce((s, v) => s + v, 0) / valores.length)
     : 0;
