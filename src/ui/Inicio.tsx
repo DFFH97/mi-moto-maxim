@@ -97,8 +97,9 @@ export function Inicio({
       <Tarjeta titulo="Deuda de la chaqueta">
         <p className="grande">{formatoPesos(chaqueta.pendiente)}</p>
         <p className="sub">
-          Pendiente. Abonado desde el {formatoFecha(ajustes.deudaChaqueta.fecha)}:{' '}
-          {formatoPesos(chaqueta.abonado)}. En la ganancia solo se resta lo que Maxim ya descontó.
+          Pendiente de {formatoPesos(ajustes.deudaChaqueta.monto)}. Abonado desde el{' '}
+          {formatoFecha(ajustes.deudaChaqueta.fecha)}: {formatoPesos(chaqueta.abonado)}. En la
+          ganancia solo se resta lo que Maxim ya descontó.
         </p>
       </Tarjeta>
     </>

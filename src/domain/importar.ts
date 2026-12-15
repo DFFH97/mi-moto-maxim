@@ -1,9 +1,10 @@
-import { deducirViajes, type FilaConCategoria } from './clasificar';
+import { deducirViajes, type FilaConCategoria, pedidoDe } from './clasificar';
 import { claveFila } from './duplicados';
 import {
   type Ajustes,
   type Categoria,
   type Centavos,
+  type Cuenta,
   claseDe,
   type FilaGuardada,
   type Importacion,
@@ -14,17 +15,40 @@ import { buscarViajeManual } from './viajes';
 /** Categorías que tienen sentido según el signo del importe de Maxim. */
 export function categoriasPermitidas(importe: Centavos): Categoria[] {
   const comunes: Categoria[] = ['por_clasificar', 'traslado'];
-  if (importe > 0) return ['recarga', 'viaje', 'propina', 'otro_ingreso', ...comunes];
+  if (importe > 0) {
+    return ['recarga', 'pago_sin_efectivo', 'viaje', 'propina', 'otro_ingreso', ...comunes];
+  }
   return [
     'comision',
     'iva',
     'cargo_fijo',
     'costo_recarga',
     'dotacion',
+    'cashback',
     'compra_turno',
+    'abono_deuda_cliente',
     'otro_gasto',
     ...comunes,
   ];
+}
+
+/**
+ * De qué cuenta sale y a cuál entra un traslado que vino de Maxim.
+ * - Recarga: del Banco al Saldo Maxim.
+ * - Pago sin efectivo: el cliente pagó con tarjeta, así que esa parte del precio del viaje no llegó
+ *   en efectivo sino al Saldo Maxim.
+ * - Abono de deuda del cliente: el cliente lo pagó en efectivo y Maxim lo descontó del saldo.
+ * - Traslado genérico: según el signo, entre el Banco y el Saldo Maxim.
+ */
+export function cuentasDeTraslado(
+  categoria: Categoria,
+  importe: Centavos,
+): { cuenta: Cuenta; cuentaDestino: Cuenta } {
+  if (categoria === 'pago_sin_efectivo') return { cuenta: 'efectivo', cuentaDestino: 'maxim' };
+  if (categoria === 'abono_deuda_cliente') return { cuenta: 'maxim', cuentaDestino: 'efectivo' };
+  return importe > 0
+    ? { cuenta: 'banco', cuentaDestino: 'maxim' }
+    : { cuenta: 'maxim', cuentaDestino: 'banco' };
 }
 
 /**
@@ -37,9 +61,7 @@ export function cambiarCategoria(m: Movimiento, categoria: Categoria): Movimient
     const importe = m.importeOriginal ?? -m.monto;
     if (!categoriasPermitidas(importe).includes(categoria)) return m;
     if (claseDe(categoria) === 'traslado') {
-      return importe > 0
-        ? { ...sinDestino, categoria, cuenta: 'banco', cuentaDestino: 'maxim' }
-        : { ...sinDestino, categoria, cuenta: 'maxim', cuentaDestino: 'banco' };
+      return { ...sinDestino, categoria, ...cuentasDeTraslado(categoria, importe) };
     }
     return { ...sinDestino, categoria, cuenta: 'maxim' };
   }
@@ -76,15 +98,14 @@ function movimientoDeFila(
     origen: 'importado',
     importeOriginal: fila.importe,
     tipoMaxim: fila.tipo,
+    ...(fila.comentario ? { comentarioMaxim: fila.comentario } : {}),
+    ...(pedidoDe(fila.comentario) ? { pedidoId: pedidoDe(fila.comentario) } : {}),
     filaId: ids.fila,
     importacionId: ids.importacion,
     creadoEn: ahora,
   };
   if (claseDe(categoria) === 'traslado') {
-    // Positivo: entra plata a Maxim desde el Banco. Negativo: sale de Maxim hacia el Banco.
-    return fila.importe > 0
-      ? { ...base, cuenta: 'banco', cuentaDestino: 'maxim' }
-      : { ...base, cuenta: 'maxim', cuentaDestino: 'banco' };
+    return { ...base, ...cuentasDeTraslado(categoria, fila.importe) };
   }
   return base;
 }
@@ -144,7 +165,7 @@ export function construirImportacion(
         creadoEn: ahora,
       });
     }
-    for (const indice of [v.comision, v.iva, v.cargoFijo]) {
+    for (const indice of [v.comision, v.iva, v.cargoFijo, ...v.otros]) {
       const mov = indice === undefined ? undefined : nuevos[indice];
       if (mov) mov.viajeId = viajeId;
     }

@@ -48,7 +48,18 @@ export async function pedirAlmacenamientoPersistente(): Promise<void> {
 
 export async function leerAjustes(): Promise<Ajustes> {
   const fila = await db.config.get('ajustes');
-  return { ...AJUSTES_INICIALES, ...((fila?.valor as Partial<Ajustes> | undefined) ?? {}) };
+  const ajustes = {
+    ...AJUSTES_INICIALES,
+    ...((fila?.valor as Partial<Ajustes> | undefined) ?? {}),
+  };
+  // La primera versión guardaba la chaqueta como "66.945 pendientes al 14/12/2026 21:53".
+  // Es la misma deuda que "80.000 desde el 03/12/2026"; se pasa a la forma nueva para que se
+  // vean los abonos desde el comienzo.
+  const { monto, fecha } = ajustes.deudaChaqueta;
+  if (monto === 6694500 && fecha === '2026-12-14T21:53') {
+    ajustes.deudaChaqueta = { ...AJUSTES_INICIALES.deudaChaqueta };
+  }
+  return ajustes;
 }
 
 export async function guardarAjustes(ajustes: Ajustes): Promise<void> {

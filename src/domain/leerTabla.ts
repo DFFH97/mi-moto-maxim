@@ -3,26 +3,34 @@ import { leerFechaWeb } from './fechas';
 import type { FilaMaxim } from './types';
 
 /**
- * Lee la tabla "Historia de movimientos en la cuenta" pegada desde driver-latam.taxsee.com.
- * Columnas: #, Fecha, Importe, Tipo.
+ * Lee la tabla "Historia de movimientos en la cuenta" de driver-latam.taxsee.com.
+ * Columnas: #, Fecha, Importe, Tipo, Comentarios (la última puede faltar o venir vacía).
+ *
+ * Sirve para el texto pegado y para el archivo CSV separado por punto y coma.
  *
  * Al copiar una tabla, cada navegador la pega distinto: con tabuladores, una celda por renglón,
  * con espacios duros o con el separador de miles convertido en salto de línea. Por eso no se lee
- * columna por columna: se buscan las FECHAS como puntos de referencia y se lee lo que sigue a cada
- * una (primero el importe, luego el tipo).
+ * renglón por renglón: se buscan las FECHAS (con hora) como puntos de referencia y se lee lo que
+ * sigue a cada una: primero el importe y luego las celdas Tipo y Comentarios.
  */
 
 const FECHA = /(\d{1,2}\.\d{1,2}\.\d{4})[\s ]+(\d{1,2}:\d{2}(?::\d{2})?)/g;
-/** Importe al comienzo del texto: signo, cifras con separador de miles de cualquier tipo, coma decimal. */
+/** Separadores de celda que puede haber antes del importe. */
+const ANTES_IMPORTE = /^[\s    ;]*/;
+/** Importe: signo, cifras con separador de miles de cualquier tipo, coma decimal. */
 const IMPORTE =
-  /^[\s    ]*([-+−‒–—]?[\s ]*\d{1,3}(?:[\s    ]+\d{3}(?!\d))*(?:,\d{1,2})?|[-+−‒–—]?\d+(?:,\d{1,2})?)/;
+  /^([-+−‒–—]?[\s ]*\d{1,3}(?:[\s    ]+\d{3}(?!\d))*(?:,\d{1,2})?|[-+−‒–—]?\d+(?:,\d{1,2})?)/;
+/** Separadores de celda: tabulador, salto de línea o punto y coma (CSV). */
+const SEPARADOR_CELDA = /[\t\r\n;]+/;
 
 export interface ResultadoLectura {
   filas: FilaMaxim[];
   problemas: string[];
 }
 
-export function leerTablaPegada(texto: string): ResultadoLectura {
+export function leerTablaPegada(textoOriginal: string): ResultadoLectura {
+  // Se quitan la marca invisible del comienzo de algunos CSV (BOM) y las comillas de Excel.
+  const texto = textoOriginal.replace(/^﻿/, '').replace(/"/g, '');
   const filas: FilaMaxim[] = [];
   const problemas: string[] = [];
   const coincidencias = [...texto.matchAll(FECHA)];
@@ -32,7 +40,7 @@ export function leerTablaPegada(texto: string): ResultadoLectura {
     const fecha = leerFechaWeb(textoFecha);
     const inicio = (m.index ?? 0) + m[0].length;
     const fin = coincidencias[i + 1]?.index ?? texto.length;
-    const resto = texto.slice(inicio, fin);
+    const resto = texto.slice(inicio, fin).replace(ANTES_IMPORTE, '');
 
     if (!fecha) {
       problemas.push(`Fecha no válida: "${textoFecha}".`);
@@ -44,11 +52,9 @@ export function leerTablaPegada(texto: string): ResultadoLectura {
       problemas.push(`No se entendió el importe de la fila del ${textoFecha}.`);
       return;
     }
-    const tipo = leerTipo(resto.slice(mImporte[0].length));
-    if (!tipo) {
-      problemas.push(`Falta el tipo en la fila del ${textoFecha}.`);
-    }
-    filas.push({ fecha, importe, tipo });
+    const [tipo = '', comentario = ''] = leerCeldas(resto.slice(mImporte[0].length));
+    if (!tipo) problemas.push(`Falta el tipo en la fila del ${textoFecha}.`);
+    filas.push({ fecha, importe, tipo, ...(comentario ? { comentario } : {}) });
   });
 
   if (coincidencias.length === 0 && texto.trim() !== '') {
@@ -58,17 +64,24 @@ export function leerTablaPegada(texto: string): ResultadoLectura {
 }
 
 /**
- * El tipo es el primer renglón con letras después del importe.
- * Se quita el número "#" de la fila siguiente si quedó pegado al final.
+ * Celdas con texto que siguen al importe: [Tipo, Comentarios].
+ * - Si el Tipo viene en un renglón con tabuladores o punto y coma, las celdas se toman solo de ese
+ *   renglón (así el pie de la tabla después de la última fila no se confunde con un comentario).
+ * - Si viene una celda por renglón, se toman los dos primeros renglones con texto.
+ * Se descartan las celdas vacías y las que son solo un número (el "#" de la fila siguiente).
  */
-function leerTipo(texto: string): string {
+function leerCeldas(texto: string): string[] {
+  const limpiar = (c: string) => c.replace(/[\u00a0\u2007\u2009\u202f]+/g, ' ').trim();
+  const conTexto = (c: string) => c !== '' && /\p{L}/u.test(c);
   const renglones = texto.split(/\r?\n/);
-  for (const renglon of renglones) {
-    const limpio = renglon
-      .replace(/[\t    ]+/g, ' ')
-      .replace(/\s+\d+\s*$/, '')
-      .trim();
-    if (/\p{L}/u.test(limpio)) return limpio.replace(/\s{2,}/g, ' ');
+  // El importe puede terminar en el mismo renglón que el Tipo: se mira el primero con letras.
+  const primero = renglones.find((r) => /\p{L}/u.test(r)) ?? '';
+  if (/[\t;]/.test(primero)) {
+    return primero
+      .split(/[\t;]+/)
+      .map(limpiar)
+      .filter(conTexto)
+      .slice(0, 2);
   }
-  return '';
+  return texto.split(SEPARADOR_CELDA).map(limpiar).filter(conTexto).slice(0, 2);
 }

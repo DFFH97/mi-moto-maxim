@@ -135,7 +135,7 @@ export function PantallaAjustes({
 
       <Tarjeta titulo="Deuda de la chaqueta">
         <CampoMonto
-          etiqueta="Valor pendiente"
+          etiqueta="Valor inicial de la deuda"
           valor={borrador.deudaChaqueta.monto}
           onCambio={(v) =>
             v !== null &&
@@ -143,15 +143,15 @@ export function PantallaAjustes({
           }
         />
         <CampoFecha
-          etiqueta="Pendiente a esta fecha y hora"
+          etiqueta="Desde esta fecha y hora"
           valor={borrador.deudaChaqueta.fecha}
           onCambio={(f) =>
             setBorrador({ ...borrador, deudaChaqueta: { ...borrador.deudaChaqueta, fecha: f } })
           }
         />
         <p className="sub">
-          Solo los abonos («Compensación de la cuenta adicional») posteriores a esa hora reducen la
-          deuda.
+          Los abonos («Compensación de la cuenta adicional») posteriores a esa fecha y hora reducen
+          la deuda, por su valor real. Ejemplo: 80.000 desde el 03/12/2026.
         </p>
       </Tarjeta>
 

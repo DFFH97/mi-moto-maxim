@@ -33,8 +33,17 @@ export type CategoriaEgreso =
   | 'mantenimiento'
   | 'peajes'
   | 'comida'
+  | 'cashback'
   | 'otro_gasto';
-export type CategoriaTraslado = 'recarga' | 'traslado';
+export type CategoriaTraslado =
+  'recarga' | 'pago_sin_efectivo' | 'abono_deuda_cliente' | 'traslado';
+
+export const CATEGORIAS_TRASLADO: readonly CategoriaTraslado[] = [
+  'recarga',
+  'pago_sin_efectivo',
+  'abono_deuda_cliente',
+  'traslado',
+];
 export type Categoria = CategoriaIngreso | CategoriaEgreso | CategoriaTraslado | 'por_clasificar';
 
 export type Clase = 'ingreso' | 'egreso' | 'traslado' | 'por_clasificar';
@@ -51,6 +60,7 @@ export const CATEGORIAS_EGRESO: readonly CategoriaEgreso[] = [
   'mantenimiento',
   'peajes',
   'comida',
+  'cashback',
   'otro_gasto',
 ];
 /** Gastos que el conductor registra a mano. */
@@ -76,15 +86,18 @@ export const NOMBRE_CATEGORIA: Record<Categoria, string> = {
   mantenimiento: 'Mantenimiento',
   peajes: 'Peajes',
   comida: 'Comida',
+  cashback: 'Cashback al cliente',
   otro_gasto: 'Otro gasto',
   recarga: 'Recarga (Banco → Maxim)',
+  pago_sin_efectivo: 'Pago sin efectivo (Efectivo → Maxim)',
+  abono_deuda_cliente: 'Abono de deuda del cliente (Maxim → Efectivo)',
   traslado: 'Traslado entre cuentas',
   por_clasificar: 'Por clasificar',
 };
 
 export function claseDe(categoria: Categoria): Clase {
   if (categoria === 'por_clasificar') return 'por_clasificar';
-  if (categoria === 'recarga' || categoria === 'traslado') return 'traslado';
+  if ((CATEGORIAS_TRASLADO as readonly string[]).includes(categoria)) return 'traslado';
   if ((CATEGORIAS_INGRESO as readonly string[]).includes(categoria)) return 'ingreso';
   return 'egreso';
 }
@@ -113,6 +126,10 @@ export interface Movimiento {
   importeOriginal?: Centavos;
   /** Texto "Tipo" de Maxim (solo importados). */
   tipoMaxim?: string;
+  /** Texto "Comentarios" de Maxim (solo importados). */
+  comentarioMaxim?: string;
+  /** Número de pedido de Maxim, sacado de los comentarios. Une los movimientos de un viaje. */
+  pedidoId?: string;
   /** Fila importada de donde salió. */
   filaId?: string;
   importacionId?: string;
@@ -129,6 +146,8 @@ export interface FilaMaxim {
   fecha: FechaHora;
   importe: Centavos;
   tipo: string;
+  /** Columna "Comentarios" de Maxim, por ejemplo "Intereses sobre el pedido ID 1157…". */
+  comentario?: string;
 }
 
 export interface FilaGuardada extends FilaMaxim {
@@ -180,7 +199,9 @@ export const AJUSTES_INICIALES: Ajustes = {
     efectivo: { monto: 0, fecha: '2000-01-01T00:00' },
     maxim: { monto: 0, fecha: '2000-01-01T00:00' },
   },
-  deudaChaqueta: { monto: 6694500, fecha: '2026-12-14T21:53' },
+  // Chaqueta: valor inicial 80.000. Los abonos desde el 03/12/2026 la reducen
+  // (al 14/12/2026 iban 13.055 abonados y quedaban 66.945 pendientes).
+  deudaChaqueta: { monto: 8000000, fecha: '2026-12-03T00:00' },
   minutosVinculo: 5,
   diasSinTanquear: [],
 };

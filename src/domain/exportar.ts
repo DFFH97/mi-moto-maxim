@@ -22,6 +22,8 @@ export const ENCABEZADOS_EXCEL = [
   'Estado del viaje',
   'Origen',
   'Tipo en Maxim',
+  'Comentarios de Maxim',
+  'Pedido',
   'Nota',
 ] as const;
 
@@ -50,6 +52,8 @@ export function filasExcel(movs: readonly Movimiento[]): Array<Array<string | nu
             : '',
         m.origen === 'importado' ? 'Importado' : m.origen === 'calculado' ? 'Calculado' : 'Manual',
         m.tipoMaxim ?? '',
+        m.comentarioMaxim ?? '',
+        m.pedidoId ?? '',
         m.nota ?? '',
       ];
     });

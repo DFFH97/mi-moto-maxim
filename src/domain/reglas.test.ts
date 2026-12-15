@@ -217,8 +217,13 @@ describe('Prueba 3: día 14/12/2026', () => {
     expect(diferenciaCuadre(saldos.maxim, 533000)).toBe(-360);
   });
 
-  it('la chaqueta de las 19:33 ya estaba incluida en la deuda de las 21:53', () => {
-    expect(deudaChaqueta(r.nuevos, ajustes)).toEqual({ pendiente: 6694500, abonado: 0 });
+  it('la chaqueta (80.000 desde el 03/12) baja con el abono real de 1.000', () => {
+    expect(deudaChaqueta(r.nuevos, ajustes)).toEqual({ pendiente: 7900000, abonado: 100000 });
+  });
+
+  it('con la deuda de 66.945 al 14/12 21:53, el abono de las 19:33 ya estaba incluido', () => {
+    const corte = { ...ajustes, deudaChaqueta: { monto: 6694500, fecha: '2026-12-14T21:53' } };
+    expect(deudaChaqueta(r.nuevos, corte)).toEqual({ pendiente: 6694500, abonado: 0 });
   });
 });
 
@@ -419,8 +424,10 @@ describe('Viaje escrito a mano + importación', () => {
 });
 
 describe('Deuda de la chaqueta', () => {
-  it('solo la reducen los abonos posteriores al 14/12/2026 21:53, por su valor real', () => {
-    const ajustes = ajustesPrueba();
+  it('solo la reducen los abonos posteriores a la fecha de corte, por su valor real', () => {
+    const ajustes = ajustesPrueba({
+      deudaChaqueta: { monto: 6694500, fecha: '2026-12-14T21:53' },
+    });
     const texto = [
       '1\t14.12.2026 21:53\t-1 000,00\tCompensación de la cuenta adicional',
       '2\t15.12.2026 08:00\t-1 250,00\tCompensación de la cuenta adicional',

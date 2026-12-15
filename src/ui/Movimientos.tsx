@@ -228,7 +228,11 @@ function EditarMovimiento({
   const [error, setError] = useState<string | null>(null);
   const esViaje = m.categoria === 'viaje';
   const importado = m.origen === 'importado';
-  const descuentos = relacionados.reduce((s, r) => s + r.monto, 0);
+  // Solo los egresos (comisión, IVA, cargo fijo, cashback…) bajan el neto del viaje.
+  // Los traslados (pago sin efectivo, abono de deuda del cliente) solo mueven plata de cuenta.
+  const descuentos = relacionados
+    .filter((r) => claseDe(r.categoria) === 'egreso')
+    .reduce((s, r) => s + r.monto, 0);
 
   async function guardar(cambios: Partial<Movimiento> = {}) {
     const final = { ...m, ...cambios };
@@ -258,6 +262,7 @@ function EditarMovimiento({
             : null}
           {m.origen === 'calculado' ? 'Viaje deducido de la comisión de Maxim.' : null}
           {m.origen === 'manual' ? 'Registrado a mano.' : null}
+          {m.comentarioMaxim ? ` · ${m.comentarioMaxim}` : null}
         </p>
 
         {esViaje && (
@@ -283,7 +288,10 @@ function EditarMovimiento({
                 {relacionados.map((r) => (
                   <div key={r.id} className="par">
                     <dt>{NOMBRE_CATEGORIA[r.categoria]}</dt>
-                    <dd>-{formatoPesos(r.monto)}</dd>
+                    <dd>
+                      {claseDe(r.categoria) === 'egreso' ? '-' : '↔ '}
+                      {formatoPesos(r.monto)}
+                    </dd>
                   </div>
                 ))}
                 <div className="par total">

@@ -74,9 +74,9 @@ export function Importar({
   const [resultado, setResultado] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
-  async function leer() {
+  async function leer(contenido: string = texto) {
     setResultado(null);
-    const lectura = leerTablaPegada(texto);
+    const lectura = leerTablaPegada(contenido);
     const guardadas = (await db.filas.toArray()).map((f) => f.clave);
     setClaves(guardadas);
     setProblemas(lectura.problemas);
@@ -154,7 +154,10 @@ export function Importar({
             <li>
               Abre <b>Historia de movimientos en la cuenta</b>.
             </li>
-            <li>Selecciona toda la tabla (#, Fecha, Importe, Tipo), cópiala y pégala aquí.</li>
+            <li>
+              Selecciona toda la tabla (#, Fecha, Importe, Tipo, Comentarios), cópiala y pégala
+              aquí. O, si la descargaste como archivo CSV, ábrelo con el botón de abajo.
+            </li>
           </ol>
           <p className="sub">
             La app no te pide la contraseña ni se conecta a Maxim: solo lee lo que pegas.
@@ -166,13 +169,36 @@ export function Importar({
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
               placeholder={
-                '#\tFecha\tImporte\tTipo\n1\t14.12.2026 19:33\t-1 000,00\tCompensación de la cuenta adicional'
+                '#\tFecha\tImporte\tTipo\tComentarios\n1\t14.12.2026 15:52\t-588,00\tPedido\tIntereses sobre el pedido ID …'
               }
             />
           </label>
-          <button type="button" className="boton principal" disabled={!texto.trim()} onClick={leer}>
-            Leer tabla
-          </button>
+          <div className="acciones columna">
+            <button
+              type="button"
+              className="boton principal"
+              disabled={!texto.trim()}
+              onClick={() => leer()}
+            >
+              Leer tabla
+            </button>
+            <label className="boton">
+              Abrir archivo CSV
+              <input
+                type="file"
+                accept=".csv,.txt,text/csv,text/plain"
+                hidden
+                onChange={async (e) => {
+                  const archivo = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!archivo) return;
+                  const contenido = await leerArchivoTexto(archivo);
+                  setTexto(contenido);
+                  await leer(contenido);
+                }}
+              />
+            </label>
+          </div>
         </Tarjeta>
       </>
     );
@@ -251,6 +277,7 @@ function FilaEditable({
         <Pesos valor={f.fila.importe} signo />
       </div>
       <div className="item-sub">{f.fila.tipo || '(sin tipo)'}</div>
+      {f.fila.comentario && <div className="item-sub">{f.fila.comentario}</div>}
       {f.yaImportada && <div className="etiqueta">Ya estaba guardada</div>}
       {f.aviso && <div className="item-aviso">⚠️ {f.aviso}</div>}
 
@@ -314,8 +341,28 @@ function FilaEditable({
               onChange={(e) => onCambiar({ fila: { ...f.fila, tipo: e.target.value } }, true)}
             />
           </label>
+          <label className="campo">
+            <span>Comentarios</span>
+            <input
+              value={f.fila.comentario ?? ''}
+              onChange={(e) => onCambiar({ fila: { ...f.fila, comentario: e.target.value } }, true)}
+            />
+          </label>
         </div>
       )}
     </li>
   );
+}
+
+/**
+ * Lee un archivo de texto. Los CSV de Maxim vienen en UTF-8; si al guardarlo con Excel quedó en
+ * otra codificación (Windows-1252), se lee con esa para no dañar las tildes.
+ */
+async function leerArchivoTexto(archivo: File): Promise<string> {
+  const bytes = await archivo.arrayBuffer();
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
 }

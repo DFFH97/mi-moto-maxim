@@ -20,16 +20,23 @@ conecta a sus servidores.
 
 ## Reglas de dinero
 
-| Tipo en Maxim | Qué hace la app |
+La tabla de Maxim tiene 5 columnas: #, Fecha, Importe, Tipo y Comentarios. Se puede pegar o abrir como
+archivo CSV separado por punto y coma. Los movimientos de cada viaje se agrupan por el **número de pedido**
+que aparece en Comentarios. Si una fila llega sin comentario, se usa como respaldo la hora y el 19 % del IVA.
+
+| Comentarios (o Tipo) | Qué hace la app |
 |---|---|
-| Pago con la tarjeta bancaria (+) | Recarga: pasa de Banco a Saldo Maxim. No es ingreso. |
-| Comisión del sistema de pago (−) | Egreso «Costo de recarga». |
-| Cobro de IVA (−) | Egreso «IVA». |
-| Pedido (−) cuyo 19 % = un IVA del mismo minuto | Egreso «Comisión» + viaje «Calculado» = comisión ÷ 12 % + 200, en Efectivo. |
-| Pedido de −200 sin IVA | Egreso «Cargo fijo por viaje». |
-| Compensación de la cuenta adicional (−) | Egreso «Dotación». Baja la deuda de la chaqueta si es posterior al 14/12/2026 21:53. |
-| Compra de turno (−) | Egreso «Compra de turno». |
-| Pedido (+) o cualquier otro | «Por clasificar». Nunca se adivina. |
+| «Intereses sobre el pedido» | Egreso «Comisión». Con ella se calcula el viaje: comisión ÷ 12 % + 200, en Efectivo y marcado «Calculado». |
+| «IVA a la comisión» | Egreso «IVA». |
+| «Deducción del cliente» | Egreso «Cargo fijo por viaje». |
+| «Cashback al cliente» | Egreso «Cashback al cliente». |
+| «Pago sin efectivo del pedido» (+) | Traslado de Efectivo a Saldo Maxim. Ya está dentro del precio del viaje. |
+| «Abono de la deuda de la cuenta personal del cliente» (−) | Neutro: se cobró en efectivo y Maxim lo descontó del saldo (traslado de Saldo Maxim a Efectivo). |
+| Tipo «Pago con la tarjeta bancaria» (+) | Recarga: pasa de Banco a Saldo Maxim. No es ingreso. |
+| Tipo «Comisión del sistema de pago» (−) | Egreso «Costo de recarga», por su valor real. |
+| Tipo «Compensación de la cuenta adicional» (−) | Egreso «Dotación». Baja la deuda de la chaqueta (80.000 desde el 03/12/2026). |
+| Tipo «Compra de turno» (−) | Egreso «Compra de turno». |
+| Cualquier otra cosa | «Por clasificar». Nunca se adivina. |
 
 Los montos se guardan en centavos enteros. El porcentaje y el cargo fijo se cambian en Ajustes con fecha de
 vigencia.
@@ -49,7 +56,9 @@ npm run check
 ```
 
 `npm run check` revisa formato y errores con Biome, revisa los tipos con TypeScript y corre las pruebas de
-las reglas contables (`src/domain/reglas.test.ts`). `npm run build` deja la app lista en `dist/`.
+las reglas contables (`src/domain/*.test.ts`). La prueba con el archivo real del conductor solo corre si
+existe `src/domain/datos-privados/movimientos_maxim.csv`; esa carpeta está en `.gitignore` para que los
+datos reales nunca se suban al repositorio público. `npm run build` deja la app lista en `dist/`.
 
 - `src/domain/`: reglas de dinero, sin pantallas. Ahí están las pruebas.
 - `src/db.ts`: base de datos del celular (IndexedDB con Dexie).

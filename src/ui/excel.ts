@@ -9,6 +9,8 @@ export async function exportarExcel(movs: readonly Movimiento[]): Promise<void> 
   const datos = [encabezado, ...filasExcel(movs)];
   await writeXlsxFile(datos, {
     sheet: 'Movimientos',
-    columns: [18, 14, 24, 14, 14, 14, 14, 14, 16, 14, 12, 34, 30].map((width) => ({ width })),
+    columns: [18, 14, 24, 14, 14, 14, 14, 14, 16, 14, 12, 34, 44, 20, 30].map((width) => ({
+      width,
+    })),
   }).toFile(`mi-moto-maxim-${ahoraColombia().slice(0, 10)}.xlsx`);
 }

@@ -13,6 +13,37 @@ export function normalizarTipo(tipo: string): string {
   return tipo.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
+/** Número de pedido de Maxim en los comentarios ("… pedido ID 11573001490988409"). */
+export function pedidoDe(comentario: string | undefined): string | undefined {
+  return comentario ? /\d{8,}/.exec(comentario)?.[0] : undefined;
+}
+
+/**
+ * Reglas por la columna Comentarios. Tienen prioridad sobre el Tipo.
+ * Devuelve null si el comentario no dice nada conocido.
+ */
+export function clasificarPorComentario(fila: FilaMaxim): Clasificacion | null {
+  const c = normalizarTipo(fila.comentario ?? '');
+  if (!c) return null;
+  const negativo = fila.importe < 0;
+  const reglas: Array<[string, Categoria, 'negativo' | 'positivo']> = [
+    ['intereses sobre el pedido', 'comision', 'negativo'],
+    ['iva a la comision', 'iva', 'negativo'],
+    ['deduccion del cliente', 'cargo_fijo', 'negativo'],
+    ['cashback al cliente', 'cashback', 'negativo'],
+    ['pago sin efectivo del pedido', 'pago_sin_efectivo', 'positivo'],
+    ['abono de la deuda de la cuenta personal del cliente', 'abono_deuda_cliente', 'negativo'],
+  ];
+  for (const [texto, categoria, signo] of reglas) {
+    if (!c.includes(texto)) continue;
+    if ((signo === 'negativo') !== negativo) {
+      return porClasificar(`El comentario dice "${texto}" pero el valor tiene el signo contrario.`);
+    }
+    return { categoria };
+  }
+  return null;
+}
+
 type TipoConocido =
   | 'recarga_tarjeta'
   | 'comision_sistema_pago'
@@ -93,8 +124,20 @@ function emparejarComisiones(
 /** Clasifica todas las filas. Devuelve una clasificación por fila, en el mismo orden. */
 export function clasificarFilas(filas: readonly FilaMaxim[], ajustes: Ajustes): Clasificacion[] {
   const resultado: Clasificacion[] = filas.map((f) => clasificarSola(f));
+  const porComentario = filas.map((f) => clasificarPorComentario(f));
+  porComentario.forEach((c, i) => {
+    if (c) resultado[i] = c;
+  });
 
-  for (const indices of agruparPorMinuto(filas).values()) {
+  // Respaldo para filas sin número de pedido en los comentarios: se agrupan por minuto.
+  const sinPedido = filas.map((_, i) => i).filter((i) => !pedidoDe(filas[i]?.comentario));
+  const grupos = new Map<string, number[]>();
+  for (const [fecha, indices] of agruparPorMinuto(filas)) {
+    const libres = indices.filter((i) => sinPedido.includes(i) && !porComentario[i]);
+    if (libres.length) grupos.set(fecha, libres);
+  }
+
+  for (const indices of grupos.values()) {
     const pares = emparejarComisiones(filas, indices, ajustes.ivaBp);
     const comisiones = new Set(pares.map(([p]) => p));
     const ivasConPareja = new Set(pares.map(([, i]) => i));
@@ -170,12 +213,15 @@ export interface ViajeDeducido {
   comision: number;
   iva?: number;
   cargoFijo?: number;
+  /** Otras filas del mismo pedido (cashback, pago sin efectivo, abono de deuda…). */
+  otros: number[];
 }
 
 /**
  * Deduce los viajes a partir de las comisiones (ya revisadas por la persona).
- * A cada comisión se le une su IVA (mismo minuto) y un cargo fijo (mismo minuto; si no hay,
- * el más cercano a 1 minuto o menos).
+ * - Si la comisión trae número de pedido, se le unen TODAS las filas con ese mismo número.
+ * - Si no (filas sin comentarios), se le une su IVA (mismo minuto) y un cargo fijo (mismo minuto;
+ *   si no hay, el más cercano a 1 minuto o menos), sin tocar filas que sí tienen pedido.
  */
 export function deducirViajes(
   filas: readonly FilaConCategoria[],
@@ -183,11 +229,15 @@ export function deducirViajes(
 ): ViajeDeducido[] {
   const usados = new Set<number>();
   const viajes: ViajeDeducido[] = [];
+  filas.forEach((f, i) => {
+    if (pedidoDe(f.comentario)) usados.add(i);
+  });
+  const conPedido = deducirPorPedido(filas, ajustes);
   const buscar = (cat: Categoria, cumple: (i: number) => boolean) =>
     filas.findIndex((f, i) => f.categoria === cat && !usados.has(i) && cumple(i));
 
   filas.forEach((f, i) => {
-    if (f.categoria !== 'comision') return;
+    if (f.categoria !== 'comision' || pedidoDe(f.comentario)) return;
     usados.add(i);
     const tarifa = tarifaVigente(ajustes.tarifas, f.fecha);
     const iva = buscar(
@@ -207,7 +257,34 @@ export function deducirViajes(
       comision: i,
       ...(iva >= 0 ? { iva } : {}),
       ...(cargo >= 0 ? { cargoFijo: cargo } : {}),
+      otros: [],
     });
   });
+  return [...conPedido, ...viajes].sort((a, b) => a.comision - b.comision);
+}
+
+/** Viajes de las comisiones que traen número de pedido. */
+function deducirPorPedido(filas: readonly FilaConCategoria[], ajustes: Ajustes): ViajeDeducido[] {
+  const porPedido = new Map<string, number[]>();
+  filas.forEach((f, i) => {
+    const id = pedidoDe(f.comentario);
+    if (id) porPedido.set(id, [...(porPedido.get(id) ?? []), i]);
+  });
+  const viajes: ViajeDeducido[] = [];
+  for (const indices of porPedido.values()) {
+    const comision = indices.find((i) => filas[i]?.categoria === 'comision');
+    const f = comision === undefined ? undefined : filas[comision];
+    if (comision === undefined || !f) continue;
+    const iva = indices.find((i) => filas[i]?.categoria === 'iva');
+    const cargo = indices.find((i) => filas[i]?.categoria === 'cargo_fijo');
+    viajes.push({
+      fecha: f.fecha,
+      precio: precioDesdeComision(f.importe, tarifaVigente(ajustes.tarifas, f.fecha)),
+      comision,
+      ...(iva !== undefined ? { iva } : {}),
+      ...(cargo !== undefined ? { cargoFijo: cargo } : {}),
+      otros: indices.filter((i) => i !== comision && i !== iva && i !== cargo),
+    });
+  }
   return viajes;
 }
