@@ -50,7 +50,13 @@ export function filasExcel(movs: readonly Movimiento[]): Array<Array<string | nu
           : m.estadoViaje === 'confirmado'
             ? 'Confirmado'
             : '',
-        m.origen === 'importado' ? 'Importado' : m.origen === 'calculado' ? 'Calculado' : 'Manual',
+        m.origen === 'importado'
+          ? 'Importado'
+          : m.origen === 'calculado'
+            ? 'Calculado'
+            : m.deCalle
+              ? 'Manual (calle)'
+              : 'Manual',
         m.tipoMaxim ?? '',
         m.comentarioMaxim ?? '',
         m.pedidoId ?? '',

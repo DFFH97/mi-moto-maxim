@@ -73,6 +73,8 @@ export interface Resumen {
   porClasificar: { cantidad: number; neto: Centavos };
   viajes: number;
   viajesCalculados: number;
+  /** Viajes tomados en la calle, por fuera de la app (ya incluidos en `viajes`). */
+  viajesCalle: { cantidad: number; monto: Centavos };
   /** Lo que Maxim descontó del saldo (comisión, IVA, cargo fijo, recarga, dotación, turnos). */
   descuentosMaxim: Centavos;
 }
@@ -89,6 +91,7 @@ export function resumir(movs: readonly Movimiento[], desde: FechaHora, hasta: Fe
     porClasificar: { cantidad: 0, neto: 0 },
     viajes: 0,
     viajesCalculados: 0,
+    viajesCalle: { cantidad: 0, monto: 0 },
     descuentosMaxim: 0,
   };
   for (const m of movs) {
@@ -100,6 +103,10 @@ export function resumir(movs: readonly Movimiento[], desde: FechaHora, hasta: Fe
       if (m.categoria === 'viaje') {
         r.viajes++;
         if (m.estadoViaje === 'calculado') r.viajesCalculados++;
+        if (m.deCalle) {
+          r.viajesCalle.cantidad++;
+          r.viajesCalle.monto += m.monto;
+        }
       }
     } else if (clase === 'egreso') {
       r.egresos += m.monto;

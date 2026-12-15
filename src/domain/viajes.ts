@@ -39,6 +39,7 @@ export function buscarViajeManual(
     (m) =>
       m.categoria === 'viaje' &&
       m.origen === 'manual' &&
+      !m.deCalle &&
       !conDescuentos.has(m.id) &&
       !yaUsados.has(m.id),
   );
@@ -52,9 +53,11 @@ export type ResultadoViajeManual =
  * Registrar un viaje a mano. Si ya existe un viaje "Calculado" (deducido de la importación) con el
  * mismo precio y a 5 minutos o menos, se UNE con él: se confirma y se le pone la cuenta elegida.
  * Así el ingreso no se cuenta dos veces.
+ *
+ * Un viaje de calle (por fuera de la app) no pasa por Maxim: nunca se une, siempre es nuevo.
  */
 export function registrarViajeManual(
-  datos: { precio: Centavos; fecha: FechaHora; cuenta: Cuenta; nota?: string },
+  datos: { precio: Centavos; fecha: FechaHora; cuenta: Cuenta; nota?: string; deCalle?: boolean },
   existentes: readonly Movimiento[],
   ajustes: Ajustes,
   nuevoId: () => string,
@@ -63,7 +66,9 @@ export function registrarViajeManual(
   const calculados = existentes.filter(
     (m) => m.categoria === 'viaje' && m.origen === 'calculado' && m.estadoViaje === 'calculado',
   );
-  const candidato = mejorCandidato(calculados, datos.precio, datos.fecha, ajustes.minutosVinculo);
+  const candidato = datos.deCalle
+    ? undefined
+    : mejorCandidato(calculados, datos.precio, datos.fecha, ajustes.minutosVinculo);
   if (candidato) {
     return {
       tipo: 'unido',
@@ -86,6 +91,7 @@ export function registrarViajeManual(
       cuenta: datos.cuenta,
       origen: 'manual',
       estadoViaje: 'confirmado',
+      ...(datos.deCalle ? { deCalle: true as const } : {}),
       ...(datos.nota ? { nota: datos.nota } : {}),
       creadoEn: ahora,
     },

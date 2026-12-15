@@ -29,6 +29,7 @@ export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimiento
   const [monto, setMonto] = useState<number | null>(null);
   const [fecha, setFecha] = useState(ahoraColombia());
   const [cuenta, setCuenta] = useState<Cuenta>('efectivo');
+  const [deCalle, setDeCalle] = useState(false);
   const [destino, setDestino] = useState<Cuenta>('banco');
   const [gasto, setGasto] = useState<CategoriaEgreso>('gasolina');
   const [nota, setNota] = useState('');
@@ -64,7 +65,7 @@ export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimiento
 
     if (que === 'viaje') {
       const r = registrarViajeManual(
-        { precio: monto, fecha, cuenta, ...(notaLimpia ? { nota: notaLimpia } : {}) },
+        { precio: monto, fecha, cuenta, deCalle, ...(notaLimpia ? { nota: notaLimpia } : {}) },
         movimientos,
         ajustes,
         nuevoId,
@@ -74,7 +75,7 @@ export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimiento
       limpiar(
         r.tipo === 'unido'
           ? `Viaje de ${formatoPesos(monto)} unido con el viaje importado de las ${formatoFecha(r.viaje.fecha).slice(11)}. Quedó confirmado y no se contó dos veces.`
-          : `Viaje de ${formatoPesos(monto)} guardado en ${NOMBRE_CUENTA[cuenta]}.`,
+          : `Viaje${deCalle ? ' de calle' : ''} de ${formatoPesos(monto)} guardado en ${NOMBRE_CUENTA[cuenta]}.`,
       );
       return;
     }
@@ -112,6 +113,18 @@ export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimiento
         ]}
       />
 
+      {que === 'viaje' && (
+        <Segmentado
+          etiqueta="¿De dónde salió el viaje?"
+          valor={deCalle ? 'calle' : 'app'}
+          onCambio={(v) => setDeCalle(v === 'calle')}
+          opciones={[
+            { valor: 'app', texto: 'App Maxim' },
+            { valor: 'calle', texto: 'Calle' },
+          ]}
+        />
+      )}
+
       {que === 'gasto' && (
         <Segmentado
           etiqueta="Tipo de gasto"
@@ -128,8 +141,9 @@ export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimiento
         onCambio={setMonto}
         {...(que === 'viaje'
           ? {
-              ayuda:
-                'Si ya importaste este viaje, se une con él (mismo precio, 5 minutos o menos).',
+              ayuda: deCalle
+                ? 'Viaje por fuera de la app: no tiene comisión de Maxim y no cambia tu saldo Maxim.'
+                : 'Si ya importaste este viaje, se une con él (mismo precio, 5 minutos o menos).',
             }
           : {})}
       />

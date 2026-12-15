@@ -423,6 +423,51 @@ describe('Viaje escrito a mano + importación', () => {
   });
 });
 
+describe('Viajes de calle (por fuera de la app)', () => {
+  const ajustes = ajustesPrueba();
+  const texto = [
+    '1\t14.12.2026 07:15\t-564,00\tPedido',
+    '2\t14.12.2026 07:15\t-107,16\tCobro de IVA',
+    '3\t14.12.2026 07:15\t-200,00\tPedido',
+  ].join('\n');
+  const calle = (existentes: Movimiento[] = []) =>
+    registrarViajeManual(
+      { precio: 490000, fecha: '2026-12-14T07:15', cuenta: 'efectivo', deCalle: true },
+      existentes,
+      ajustes,
+      () => 'calle1',
+      AHORA,
+    );
+
+  it('no se une con un viaje de Maxim aunque tenga el mismo precio y la misma hora', () => {
+    const r = importar(texto, ajustes);
+    const res = calle(r.nuevos);
+    expect(res.tipo).toBe('nuevo');
+    expect(res.viaje.deCalle).toBe(true);
+    const s = resumir([...r.nuevos, res.viaje], '2026-12-14T00:00', '2026-12-15T00:00');
+    expect(s.viajes).toBe(2);
+    expect(s.ingresos).toBe(980000);
+    expect(s.viajesCalle).toEqual({ cantidad: 1, monto: 490000 });
+  });
+
+  it('la importación no le pega descuentos de Maxim a un viaje de calle', () => {
+    const res = calle();
+    const r = importar(texto, ajustes, [res.viaje]);
+    expect(r.viajesUnidos).toBe(0);
+    expect(r.viajesCalculados).toBe(1);
+    expect(r.nuevos.some((m) => m.viajeId === 'calle1')).toBe(false);
+  });
+
+  it('suma al efectivo y no cambia el saldo Maxim', () => {
+    const r = importar(texto, ajustes);
+    const sin = calcularSaldos(r.nuevos, ajustes);
+    const con = calcularSaldos([...r.nuevos, calle(r.nuevos).viaje], ajustes);
+    expect(con.efectivo - sin.efectivo).toBe(490000);
+    expect(con.maxim).toBe(sin.maxim);
+    expect(con.banco).toBe(sin.banco);
+  });
+});
+
 describe('Deuda de la chaqueta', () => {
   it('solo la reducen los abonos posteriores a la fecha de corte, por su valor real', () => {
     const ajustes = ajustesPrueba({

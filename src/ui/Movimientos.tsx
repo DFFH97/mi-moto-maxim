@@ -175,6 +175,7 @@ export function Movimientos({
                   {formatoFecha(m.fecha)} · {NOMBRE_CUENTA[m.cuenta]}
                   {m.cuentaDestino && ` → ${NOMBRE_CUENTA[m.cuentaDestino]}`}
                   {m.estadoViaje === 'calculado' && <span className="etiqueta">Calculado</span>}
+                  {m.deCalle && <span className="etiqueta">Calle</span>}
                   {m.categoria === 'por_clasificar' && (
                     <span className="etiqueta alerta">Por clasificar</span>
                   )}
@@ -261,7 +262,11 @@ function EditarMovimiento({
             ? `Importado de Maxim: "${m.tipoMaxim}" ${formatoPesos(m.importeOriginal ?? 0)}`
             : null}
           {m.origen === 'calculado' ? 'Viaje deducido de la comisión de Maxim.' : null}
-          {m.origen === 'manual' ? 'Registrado a mano.' : null}
+          {m.origen === 'manual'
+            ? m.deCalle
+              ? 'Viaje de calle, por fuera de la app. Registrado a mano.'
+              : 'Registrado a mano.'
+            : null}
           {m.comentarioMaxim ? ` · ${m.comentarioMaxim}` : null}
         </p>
 

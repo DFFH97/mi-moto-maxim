@@ -107,6 +107,14 @@ export function Resumen({
             {r.viajes}
             {r.viajesCalculados > 0 && ` (${r.viajesCalculados} con precio calculado)`}
           </dd>
+          {r.viajesCalle.cantidad > 0 && (
+            <>
+              <dt>De calle (fuera de la app)</dt>
+              <dd>
+                {r.viajesCalle.cantidad} · {formatoPesos(r.viajesCalle.monto)}
+              </dd>
+            </>
+          )}
           <dt>Descontado por Maxim</dt>
           <dd>{formatoPesos(r.descuentosMaxim)}</dd>
         </dl>

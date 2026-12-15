@@ -135,6 +135,11 @@ export interface Movimiento {
   importacionId?: string;
   /** Solo viajes: calculado (precio estimado) o confirmado por ti. */
   estadoViaje?: EstadoViaje;
+  /**
+   * Solo viajes: tomado en la calle, por fuera de la app de Maxim. No tiene comisión ni
+   * descuentos y nunca se une con un viaje importado.
+   */
+  deCalle?: true;
   /** En descuentos (comisión, IVA, cargo fijo): el viaje al que pertenecen. */
   viajeId?: string;
   nota?: string;

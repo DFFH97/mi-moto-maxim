@@ -161,6 +161,16 @@ function Cuadre({ saldos }: { saldos: Record<Cuenta, number> }) {
             . {diferencia > 0 ? 'Sobran' : 'Faltan'} {formatoPesos(Math.abs(diferencia))}. Revisa si
             falta importar algo, si hay movimientos por clasificar o si el saldo inicial está bien
             en Ajustes.
+            {diferencia > 0 && cuenta !== 'maxim' && (
+              <>
+                {' '}
+                ¿Hiciste viajes en la calle, por fuera de la app? Anótalos en Agregar → Viaje →
+                Calle.
+              </>
+            )}
+            {cuenta === 'maxim' && (
+              <> Los viajes de calle no cambian el saldo Maxim: van en Efectivo o Banco.</>
+            )}
           </Aviso>
         ))}
     </details>
