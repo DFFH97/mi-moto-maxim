@@ -10,6 +10,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
+      // ".mjs" incluye el lector de PDF, para que funcione también sin internet.
+      workbox: { globPatterns: ['**/*.{js,mjs,css,html,png,svg}'] },
       manifest: {
         name: 'Mi Moto Maxim',
         short_name: 'Mi Moto',

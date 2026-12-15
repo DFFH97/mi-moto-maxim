@@ -6,8 +6,8 @@ conecta a sus servidores.
 
 ## Qué hace (primera versión)
 
-- **Importar**: pegas la tabla «Historia de movimientos en la cuenta» de driver-latam.taxsee.com, revisas lo
-  que leyó la app y guardas. No repite lo que ya importaste.
+- **Importar**: pegas la tabla «Historia de movimientos en la cuenta» de driver-latam.taxsee.com, o abres
+  el archivo **PDF** o **CSV** donde la guardaste; revisas lo que leyó la app y guardas. No repite lo que ya importaste.
 - **Agregar a mano**: viajes, propinas, gastos (gasolina, mantenimiento, peajes, comida, otros) y traslados
   entre cuentas.
 - **Combustible diario**: en Inicio la app pregunta cuánto gastaste hoy en combustible (puedes sumar
@@ -21,7 +21,10 @@ conecta a sus servidores.
 ## Reglas de dinero
 
 La tabla de Maxim tiene 5 columnas: #, Fecha, Importe, Tipo y Comentarios. Se puede pegar o abrir como
-archivo CSV separado por punto y coma. Los movimientos de cada viaje se agrupan por el **número de pedido**
+archivo CSV separado por punto y coma, o como **PDF** (por ejemplo, la página guardada con «Imprimir →
+Guardar como PDF»). El PDF se lee dentro del celular con pdf.js, sin internet; sirve aunque los comentarios
+largos se partan en varios renglones y aunque las celdas estén centradas. Un PDF que sea solo una foto o
+captura no tiene texto: la app lo avisa. Los movimientos de cada viaje se agrupan por el **número de pedido**
 que aparece en Comentarios. Si una fila llega sin comentario, se usa como respaldo la hora y el 19 % del IVA.
 
 | Comentarios (o Tipo) | Qué hace la app |
@@ -56,8 +59,9 @@ npm run check
 ```
 
 `npm run check` revisa formato y errores con Biome, revisa los tipos con TypeScript y corre las pruebas de
-las reglas contables (`src/domain/*.test.ts`). La prueba con el archivo real del conductor solo corre si
-existe `src/domain/datos-privados/movimientos_maxim.csv`; esa carpeta está en `.gitignore` para que los
+las reglas contables (`src/domain/*.test.ts`). Las pruebas con los archivos reales del conductor solo corren si
+existen en `src/domain/datos-privados/` (`movimientos_maxim.csv` y sus PDF); los PDF de prueba con datos
+inventados están en `src/domain/fixtures/`. La carpeta de datos privados está en `.gitignore` para que los
 datos reales nunca se suban al repositorio público. `npm run build` deja la app lista en `dist/`.
 
 - `src/domain/`: reglas de dinero, sin pantallas. Ahí están las pruebas.

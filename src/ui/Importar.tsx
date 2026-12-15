@@ -73,6 +73,25 @@ export function Importar({
   const [claves, setClaves] = useState<string[]>([]);
   const [resultado, setResultado] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [errorArchivo, setErrorArchivo] = useState<string | null>(null);
+  const [leyendoArchivo, setLeyendoArchivo] = useState(false);
+
+  async function abrirArchivo(archivo: File) {
+    setErrorArchivo(null);
+    setLeyendoArchivo(true);
+    try {
+      const esPdf = archivo.type === 'application/pdf' || /\.pdf$/i.test(archivo.name);
+      const contenido = esPdf
+        ? await (await import('./pdf')).leerTextoPdf(archivo)
+        : await leerArchivoTexto(archivo);
+      setTexto(contenido);
+      await leer(contenido);
+    } catch (e) {
+      setErrorArchivo(e instanceof Error ? e.message : 'No se pudo leer el archivo.');
+    } finally {
+      setLeyendoArchivo(false);
+    }
+  }
 
   async function leer(contenido: string = texto) {
     setResultado(null);
@@ -156,12 +175,15 @@ export function Importar({
             </li>
             <li>
               Selecciona toda la tabla (#, Fecha, Importe, Tipo, Comentarios), cópiala y pégala
-              aquí. O, si la descargaste como archivo CSV, ábrelo con el botón de abajo.
+              aquí. O, si la guardaste como archivo <b>PDF</b> o <b>CSV</b>, ábrelo con el botón de
+              abajo.
             </li>
           </ol>
           <p className="sub">
-            La app no te pide la contraseña ni se conecta a Maxim: solo lee lo que pegas.
+            La app no te pide la contraseña ni se conecta a Maxim: solo lee lo que pegas o el
+            archivo que abres, aquí mismo en tu celular.
           </p>
+          {errorArchivo && <Aviso tono="error">{errorArchivo}</Aviso>}
           <label className="campo">
             <span>Tabla copiada</span>
             <textarea
@@ -182,19 +204,17 @@ export function Importar({
             >
               Leer tabla
             </button>
-            <label className="boton">
-              Abrir archivo CSV
+            <label className="boton" aria-disabled={leyendoArchivo}>
+              {leyendoArchivo ? 'Leyendo archivo…' : 'Abrir archivo PDF o CSV'}
               <input
                 type="file"
-                accept=".csv,.txt,text/csv,text/plain"
+                accept=".pdf,.csv,.txt,application/pdf,text/csv,text/plain"
                 hidden
-                onChange={async (e) => {
+                disabled={leyendoArchivo}
+                onChange={(e) => {
                   const archivo = e.target.files?.[0];
                   e.target.value = '';
-                  if (!archivo) return;
-                  const contenido = await leerArchivoTexto(archivo);
-                  setTexto(contenido);
-                  await leer(contenido);
+                  if (archivo) void abrirArchivo(archivo);
                 }}
               />
             </label>
