@@ -599,3 +599,11 @@ textarea {
   color: var(--amarillo);
   font-weight: 600;
 }
+
+.detalle-tecnico {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.8em;
+  opacity: 0.8;
+  word-break: break-word;
+}

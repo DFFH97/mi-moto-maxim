@@ -47,6 +47,8 @@ export function Capturas({
 }) {
   const [avance, setAvance] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Detalle técnico del error, para que la persona lo pueda enviar si algo falla. */
+  const [detalle, setDetalle] = useState<string | null>(null);
   const [resultado, setResultado] = useState<string | null>(null);
   const [revision, setRevision] = useState<Revision | null>(null);
   const [guardando, setGuardando] = useState(false);
@@ -59,6 +61,7 @@ export function Capturas({
 
   async function leer(imagenes: File[]) {
     setError(null);
+    setDetalle(null);
     setResultado(null);
     try {
       const { leerTextoCapturas } = await import('./ocr');
@@ -88,10 +91,11 @@ export function Capturas({
         repetidos: plan.filter((p) => p.accion.tipo === 'repetido').length,
         omitidas,
       });
-    } catch {
+    } catch (e) {
       setError(
-        'No se pudieron leer las capturas. Si es la primera vez, abre la app con internet para que descargue el lector y vuelve a intentar.',
+        'No se pudieron leer las capturas. Si es la primera vez, abre la app con internet para que descargue el lector. Si el celular tiene poca batería o el ahorro de batería activado, desactívalo y vuelve a intentar.',
       );
+      setDetalle(e instanceof Error ? e.message : String(e));
     } finally {
       setAvance(null);
     }
@@ -132,7 +136,12 @@ export function Capturas({
           Se lee dentro de tu celular. Solo se guardan la fecha y el precio: las direcciones y la
           imagen no se guardan. Los viajes que ya leíste antes no se vuelven a contar.
         </p>
-        {error && <Aviso tono="error">{error}</Aviso>}
+        {error && (
+          <Aviso tono="error">
+            {error}
+            {detalle && <small className="detalle-tecnico">Detalle técnico: {detalle}</small>}
+          </Aviso>
+        )}
         {avance ? (
           <Aviso>{avance}</Aviso>
         ) : (
