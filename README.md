@@ -57,16 +57,16 @@ las reglas contables (`src/domain/reglas.test.ts`). `npm run build` deja la app 
 
 ## Instalarla gratis en el celular
 
-1. Crea una cuenta gratis en GitHub y un repositorio nuevo (por ejemplo `mi-moto-maxim`).
-2. Sube esta carpeta a ese repositorio.
-3. Publica con **Netlify** (gratis): «Add new site» → «Import from GitHub» → elige el repositorio.
-   Comando de compilación: `npm run build`. Carpeta para publicar: `dist`. Te da una dirección como
-   `https://mi-moto-maxim.netlify.app`.
-   (También sirve GitHub Pages o Cloudflare Pages con los mismos datos.)
+1. Sube este proyecto a un repositorio **público** de GitHub (GitHub Pages es gratis en repositorios
+   públicos). El código queda visible, pero tus datos no: viven solo en tu celular.
+2. En GitHub: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. En la pestaña **Actions**, espera a que «Publicar en GitHub Pages» termine en verde (2 a 3 minutos).
+   La dirección queda así: `https://TU-USUARIO.github.io/mi-moto-maxim/`.
 4. En el celular **Android**, abre esa dirección en **Chrome** → menú ⋮ → **Instalar app** (o «Agregar a
    pantalla principal»).
    En **iPhone**, ábrela en **Safari** → botón Compartir → **Agregar a inicio**.
-5. Ábrela desde el ícono. Ya funciona sin internet.
+5. Ábrela desde el ícono. Ya funciona sin internet. Cada vez que se suba un cambio, la app se actualiza
+   sola la próxima vez que la abras con internet.
 
 La dirección es pública, pero **tus datos no se suben**: se quedan solo en tu celular. Por eso, descarga
 una copia de seguridad cada semana (Ajustes → Descargar copia de seguridad) y guárdala en Drive o en tu
