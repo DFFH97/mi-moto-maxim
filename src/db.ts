@@ -75,6 +75,7 @@ export async function guardarImportacion(
   await db.transaction('rw', db.movimientos, db.filas, db.importaciones, async () => {
     await db.movimientos.bulkDelete(reemplazados.map((x) => x.movimientoId));
     await db.filas.bulkDelete(reemplazados.map((x) => x.filaId));
+    await db.movimientos.bulkDelete(r.borrados);
     await db.importaciones.add({ ...r.importacion, filasRepetidas: repetidas });
     await db.filas.bulkAdd(r.filas);
     await db.movimientos.bulkAdd(r.nuevos);
@@ -97,6 +98,9 @@ export async function eliminarMovimiento(id: string): Promise<void> {
       const { viajeId: _quitar, ...resto } = h;
       await db.movimientos.put(resto);
     }
+    // Una recarga escrita a mano se lleva su costo de recarga.
+    const costos = await db.movimientos.filter((m) => m.recargaId === id).primaryKeys();
+    await db.movimientos.bulkDelete(costos);
     await db.movimientos.delete(id);
   });
 }

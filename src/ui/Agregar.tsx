@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { guardarMovimiento, nuevoId } from '../db';
 import { formatoPesos } from '../domain/dinero';
 import { ahoraColombia, esFechaHora, formatoFecha } from '../domain/fechas';
+import { COSTO_RECARGA, registrarRecargaManual } from '../domain/recargas';
 import {
   type Ajustes,
   type CategoriaEgreso,
@@ -22,7 +23,7 @@ import {
   Tarjeta,
 } from './comunes';
 
-type Que = 'viaje' | 'propina' | 'gasto' | 'traslado';
+type Que = 'viaje' | 'propina' | 'gasto' | 'recarga' | 'traslado';
 
 export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimientos: Movimiento[] }) {
   const [que, setQue] = useState<Que>('viaje');
@@ -33,6 +34,7 @@ export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimiento
   const [destino, setDestino] = useState<Cuenta>('banco');
   const [gasto, setGasto] = useState<CategoriaEgreso>('gasolina');
   const [nota, setNota] = useState('');
+  const [costo, setCosto] = useState<number | null>(COSTO_RECARGA);
   const [mensaje, setMensaje] = useState<{ tono: 'ok' | 'error'; texto: string } | null>(null);
   const [clave, setClave] = useState(0);
 
@@ -62,6 +64,24 @@ export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimiento
     }
     const ahora = new Date().toISOString();
     const notaLimpia = nota.trim();
+
+    if (que === 'recarga') {
+      const costoReal = costo ?? 0;
+      const desde = cuenta === 'maxim' ? 'banco' : cuenta;
+      const movs = registrarRecargaManual(
+        { monto, costo: costoReal, fecha, desde, ...(notaLimpia ? { nota: notaLimpia } : {}) },
+        nuevoId,
+        ahora,
+      );
+      for (const m of movs) await guardarMovimiento(m);
+      limpiar(
+        `Recarga de ${formatoPesos(monto)} guardada: sale de ${NOMBRE_CUENTA[desde]} y entra a Saldo Maxim` +
+          (costoReal > 0 ? `, con ${formatoPesos(costoReal)} de costo.` : '.') +
+          ' Cuando importes la tabla de Maxim, se cambia por la de Maxim sin contarla dos veces.',
+      );
+      setCosto(COSTO_RECARGA);
+      return;
+    }
 
     if (que === 'viaje') {
       const r = registrarViajeManual(
@@ -102,6 +122,7 @@ export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimiento
         valor={que}
         onCambio={(v) => {
           setQue(v);
+          if (v === 'recarga') setCuenta('banco');
           setMonto(null);
           setMensaje(null);
         }}
@@ -109,6 +130,7 @@ export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimiento
           { valor: 'viaje', texto: 'Viaje' },
           { valor: 'propina', texto: 'Propina' },
           { valor: 'gasto', texto: 'Gasto' },
+          { valor: 'recarga', texto: 'Recarga Maxim' },
           { valor: 'traslado', texto: 'Traslado' },
         ]}
       />
@@ -136,7 +158,9 @@ export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimiento
 
       <CampoMonto
         key={`${que}-${clave}`}
-        etiqueta={que === 'viaje' ? 'Precio del viaje' : 'Valor'}
+        etiqueta={
+          que === 'viaje' ? 'Precio del viaje' : que === 'recarga' ? 'Valor de la recarga' : 'Valor'
+        }
         valor={monto}
         onCambio={setMonto}
         {...(que === 'viaje'
@@ -145,23 +169,42 @@ export function Agregar({ ajustes, movimientos }: { ajustes: Ajustes; movimiento
                 ? 'Viaje por fuera de la app: no tiene comisión de Maxim y no cambia tu saldo Maxim.'
                 : 'Si ya importaste este viaje, se une con él (mismo precio, 5 minutos o menos).',
             }
-          : {})}
+          : que === 'recarga'
+            ? { ayuda: 'Lo que entra a tu saldo Maxim. Ejemplo: 10000' }
+            : {})}
       />
+      {que === 'recarga' && (
+        <CampoMonto
+          etiqueta="Costo de la recarga"
+          valor={costo}
+          onCambio={setCosto}
+          ayuda="Maxim lo descuenta del saldo («Comisión del sistema de pago»). Normalmente $800. Pon 0 si no hubo costo."
+        />
+      )}
       <CampoFecha etiqueta="Fecha y hora" valor={fecha} onCambio={setFecha} />
 
-      <SelectorCuenta
-        etiqueta={
-          que === 'viaje'
-            ? '¿Cómo te pagaron?'
-            : que === 'traslado'
-              ? 'Sale de'
-              : que === 'gasto'
-                ? '¿Con qué pagaste?'
-                : '¿Dónde la recibiste?'
-        }
-        valor={cuenta}
-        onCambio={setCuenta}
-      />
+      {que === 'recarga' ? (
+        <SelectorCuenta
+          etiqueta="¿Con qué recargaste?"
+          valor={cuenta === 'maxim' ? 'banco' : cuenta}
+          onCambio={setCuenta}
+          opciones={['banco', 'efectivo']}
+        />
+      ) : (
+        <SelectorCuenta
+          etiqueta={
+            que === 'viaje'
+              ? '¿Cómo te pagaron?'
+              : que === 'traslado'
+                ? 'Sale de'
+                : que === 'gasto'
+                  ? '¿Con qué pagaste?'
+                  : '¿Dónde la recibiste?'
+          }
+          valor={cuenta}
+          onCambio={setCuenta}
+        />
+      )}
       {que === 'traslado' && (
         <SelectorCuenta etiqueta="Entra a" valor={destino} onCambio={setDestino} />
       )}

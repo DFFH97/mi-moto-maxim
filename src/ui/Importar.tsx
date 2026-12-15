@@ -178,6 +178,11 @@ export function Importar({
           (r.viajesUnidos
             ? `; ${r.viajesUnidos} se unieron con viajes que ya habías escrito`
             : '') +
+          (r.recargasUnidas
+            ? r.recargasUnidas === 1
+              ? '; 1 recarga escrita a mano se cambió por la de Maxim'
+              : `; ${r.recargasUnidas} recargas escritas a mano se cambiaron por las de Maxim`
+            : '') +
           (reemplazados.length
             ? `; ${reemplazados.length} que estaban «Por clasificar» se volvieron a clasificar`
             : '') +

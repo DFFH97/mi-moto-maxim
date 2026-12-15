@@ -53,6 +53,13 @@ otra vez con las reglas actuales y reemplaza a la vieja.
 Los montos se guardan en centavos enteros. El porcentaje y el cargo fijo se cambian en Ajustes con fecha de
 vigencia.
 
+### Recargas escritas a mano
+
+En Agregar → «Recarga Maxim» se anota una recarga antes de importar: el valor pasa de Banco (o Efectivo) al
+Saldo Maxim y se descuenta el costo de recarga (800 por defecto, se puede cambiar). Al importar después la
+tabla de Maxim, si llega una recarga del mismo valor a menos de 12 horas, la escrita a mano se cambia por la
+importada (conservando si salió de Banco o Efectivo) y no se cuenta dos veces.
+
 ### Chaqueta
 
 - **Con chaqueta** (pasando fotocontrol con ella) la comisión es 12 %. Además, cada día a las 19:33 Maxim

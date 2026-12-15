@@ -147,6 +147,8 @@ export interface Movimiento {
   deCaptura?: true;
   /** En descuentos (comisión, IVA, cargo fijo): el viaje al que pertenecen. */
   viajeId?: string;
+  /** En un costo de recarga escrito a mano: la recarga a la que pertenece. */
+  recargaId?: string;
   nota?: string;
   creadoEn: string;
 }

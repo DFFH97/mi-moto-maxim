@@ -1,5 +1,6 @@
 import { deducirViajes, type FilaConCategoria, pedidoDe } from './clasificar';
 import { claveFila } from './duplicados';
+import { buscarRecargaManual, idsDeRecargaManual } from './recargas';
 import {
   type Ajustes,
   type Categoria,
@@ -80,6 +81,9 @@ export interface ResultadoImportacion {
   actualizados: Movimiento[];
   viajesCalculados: number;
   viajesUnidos: number;
+  /** Recargas escritas a mano que se cambiaron por la importada (y su costo). Se borran. */
+  borrados: string[];
+  recargasUnidas: number;
 }
 
 function movimientoDeFila(
@@ -172,6 +176,19 @@ export function construirImportacion(
     }
   }
 
+  // Recargas escritas a mano: se cambian por la importada, conservando la cuenta de origen que
+  // eligió la persona (Banco o Efectivo).
+  const borrados: string[] = [];
+  const recargasUsadas = new Set<string>();
+  for (const mov of nuevos) {
+    if (mov.categoria !== 'recarga' || mov.origen !== 'importado') continue;
+    const manual = buscarRecargaManual(existentes, mov.monto, mov.fecha, recargasUsadas);
+    if (!manual) continue;
+    recargasUsadas.add(manual.id);
+    borrados.push(...idsDeRecargaManual(existentes, manual));
+    mov.cuenta = manual.cuenta;
+  }
+
   const fechas = filas.map((f) => f.fecha).sort();
   const importacion: Importacion = {
     id: importacionId,
@@ -187,5 +204,7 @@ export function construirImportacion(
     actualizados,
     viajesCalculados,
     viajesUnidos: actualizados.length,
+    borrados,
+    recargasUnidas: recargasUsadas.size,
   };
 }
