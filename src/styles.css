@@ -557,3 +557,41 @@ textarea {
   outline: 3px solid var(--verde);
   outline-offset: 2px;
 }
+
+.formulario-corto {
+  display: grid;
+  gap: 10px;
+}
+
+.tabla-dias {
+  overflow-x: auto;
+}
+
+.tabla-dias table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla-dias th,
+.tabla-dias td {
+  padding: 8px 4px;
+  text-align: right;
+  border-bottom: 1px solid var(--borde);
+  white-space: nowrap;
+}
+
+.tabla-dias thead th {
+  color: var(--suave);
+  font-weight: 600;
+}
+
+.tabla-dias th:first-child {
+  text-align: left;
+}
+
+.tabla-dias .falta {
+  color: var(--amarillo);
+  font-weight: 600;
+}

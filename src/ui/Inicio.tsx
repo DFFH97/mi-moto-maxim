@@ -9,6 +9,7 @@ import {
   type Movimiento,
   NOMBRE_CUENTA,
 } from '../domain/types';
+import { PreguntaCombustible } from './Combustible';
 import { Aviso, CampoMonto, Pesos, SelectorCuenta, Tarjeta } from './comunes';
 import { useUltimaImportacion } from './datos';
 import type { FiltroMovimientos } from './Movimientos';
@@ -47,10 +48,14 @@ export function Inicio({
           <dd>{formatoPesos(resumenHoy.ingresos)}</dd>
           <dt>Gastos y descuentos</dt>
           <dd>{formatoPesos(resumenHoy.egresos)}</dd>
+          <dt>Combustible</dt>
+          <dd>{formatoPesos(resumenHoy.egresosPorCategoria.gasolina ?? 0)}</dd>
           <dt>Viajes</dt>
           <dd>{resumenHoy.viajes}</dd>
         </dl>
       </Tarjeta>
+
+      <PreguntaCombustible movimientos={movimientos} ajustes={ajustes} />
 
       {(porClasificar > 0 || calculados > 0) && (
         <Tarjeta titulo="Pendientes">

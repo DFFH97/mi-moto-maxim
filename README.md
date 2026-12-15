@@ -10,7 +10,11 @@ conecta a sus servidores.
   que leyó la app y guardas. No repite lo que ya importaste.
 - **Agregar a mano**: viajes, propinas, gastos (gasolina, mantenimiento, peajes, comida, otros) y traslados
   entre cuentas.
-- **Resumen** por día, semana (de lunes a domingo) y mes, con la ganancia.
+- **Combustible diario**: en Inicio la app pregunta cuánto gastaste hoy en combustible (puedes sumar
+  varias tanqueadas o marcar «No tanqueé»). Si en los últimos 7 días hubo un día con viajes y sin
+  combustible anotado, también pregunta por ese día.
+- **Resumen** por día, semana (de lunes a domingo) y mes, con la ganancia, el combustible (total, % de los
+  ingresos y por viaje) y una tabla día por día.
 - **Movimientos** con filtros, exportación a Excel y copia de seguridad.
 - **Cuadre**: escribes el saldo real y te dice si coincide.
 

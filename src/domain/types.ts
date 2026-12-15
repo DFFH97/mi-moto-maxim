@@ -168,6 +168,8 @@ export interface Ajustes {
   deudaChaqueta: { monto: Centavos; fecha: FechaHora };
   /** Minutos de diferencia permitidos al unir un viaje manual con uno importado. */
   minutosVinculo: number;
+  /** Días ("AAAA-MM-DD") en que la persona dijo que no tanqueó: la app deja de preguntar. */
+  diasSinTanquear: string[];
 }
 
 export const AJUSTES_INICIALES: Ajustes = {
@@ -180,4 +182,5 @@ export const AJUSTES_INICIALES: Ajustes = {
   },
   deudaChaqueta: { monto: 6694500, fecha: '2026-12-14T21:53' },
   minutosVinculo: 5,
+  diasSinTanquear: [],
 };

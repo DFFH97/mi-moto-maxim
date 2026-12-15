@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { combustiblePorViaje, resumenPorDia } from '../domain/combustible';
 import { resumir } from '../domain/cuentas';
 import { formatoPesos } from '../domain/dinero';
 import {
@@ -37,11 +38,23 @@ function ListaCategorias({
   );
 }
 
-export function Resumen({ movimientos }: { movimientos: Movimiento[] }) {
+export function Resumen({
+  movimientos,
+  diasSinTanquear,
+}: {
+  movimientos: Movimiento[];
+  /** Días marcados como "no tanqueé": no se muestran como "Sin anotar". */
+  diasSinTanquear: readonly string[];
+}) {
   const [periodo, setPeriodo] = useState<Periodo>('dia');
   const [fecha, setFecha] = useState(ahoraColombia());
   const { desde, hasta } = rangoPeriodo(fecha, periodo);
   const r = useMemo(() => resumir(movimientos, desde, hasta), [movimientos, desde, hasta]);
+  const porDia = useMemo(
+    () => resumenPorDia(movimientos, desde, hasta),
+    [movimientos, desde, hasta],
+  );
+  const combustible = r.egresosPorCategoria.gasolina ?? 0;
 
   return (
     <>
@@ -110,6 +123,66 @@ export function Resumen({ movimientos }: { movimientos: Movimiento[] }) {
           </Aviso>
         )}
       </Tarjeta>
+
+      <Tarjeta titulo="⛽ Combustible">
+        <p className="grande">{formatoPesos(combustible)}</p>
+        <dl className="pares">
+          <dt>Parte de los ingresos</dt>
+          <dd>{r.ingresos > 0 ? `${Math.round((combustible / r.ingresos) * 100)} %` : '—'}</dd>
+          <dt>Por viaje</dt>
+          <dd>{formatoPesos(combustiblePorViaje(combustible, r.viajes))}</dd>
+          <dt>Ganancia sin contar combustible</dt>
+          <dd>{formatoPesos(r.ganancia + combustible)}</dd>
+        </dl>
+        {r.viajes > 0 && combustible === 0 && (
+          <Aviso tono="alerta">Hay viajes, pero no anotaste combustible en este periodo.</Aviso>
+        )}
+      </Tarjeta>
+
+      {periodo !== 'dia' && (
+        <Tarjeta titulo="Día por día">
+          {porDia.length === 0 ? (
+            <p className="sub">Nada en este periodo.</p>
+          ) : (
+            <div className="tabla-dias">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Día</th>
+                    <th scope="col">Viajes</th>
+                    <th scope="col">Ingresos</th>
+                    <th scope="col">Combustible</th>
+                    <th scope="col">Ganancia</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {porDia.map((d) => (
+                    <tr key={d.dia}>
+                      <th scope="row">{`${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}`}</th>
+                      <td>{d.viajes}</td>
+                      <td>{formatoPesos(d.ingresos)}</td>
+                      <td
+                        className={
+                          d.viajes > 0 && d.combustible === 0 && !diasSinTanquear.includes(d.dia)
+                            ? 'falta'
+                            : ''
+                        }
+                      >
+                        {d.viajes > 0 && d.combustible === 0 && !diasSinTanquear.includes(d.dia)
+                          ? 'Sin anotar'
+                          : formatoPesos(d.combustible)}
+                      </td>
+                      <td>
+                        <Pesos valor={d.ganancia} signo />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Tarjeta>
+      )}
 
       <Tarjeta titulo="Ingresos">
         <ListaCategorias valores={r.ingresosPorCategoria} total={r.ingresos} />
