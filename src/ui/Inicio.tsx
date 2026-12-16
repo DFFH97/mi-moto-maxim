@@ -39,7 +39,12 @@ export function Inicio({
       ahora.slice(11, 16) < '19:33'
         ? descuentosEstimados(movimientos, ajustes, hoy.desde, hoy.hasta).chaqueta
         : 0;
-    return { ...todo, chaqueta: todo.chaqueta - chaquetaHoy, total: todo.total - chaquetaHoy };
+    return {
+      ...todo,
+      chaqueta: todo.chaqueta - chaquetaHoy,
+      total: todo.total - chaquetaHoy,
+      chaquetaMasTarde: chaquetaHoy,
+    };
   }, [movimientos, ajustes, ahora, hoy.desde, hoy.hasta]);
   const saldos = { ...registrados, maxim: registrados.maxim - porDescontar.total };
   const estimadoHoy = useMemo(
@@ -119,6 +124,14 @@ export function Inicio({
             {porDescontar.chaqueta > 0 ? ' y abono de la chaqueta' : ''}). Es un cálculo: al
             importar la tabla de Maxim se cambia por lo real. Sin eso serían{' '}
             {formatoPesos(registrados.maxim)}.
+          </p>
+        )}
+        {porDescontar.chaquetaMasTarde > 0 && (
+          <p className="sub">
+            🦺 A las 19:33 Maxim descontará unos {formatoPesos(porDescontar.chaquetaMasTarde)} de la
+            chaqueta (el {`${ajustes.chaqueta.abonoBp / 100}`.replace('.', ',')} % de los viajes de
+            hoy). El Saldo Maxim lo restará a esa hora, como Maxim; la deuda de la chaqueta y la
+            ganancia de hoy ya lo cuentan.
           </p>
         )}
         <Cuadre saldos={saldos} />
