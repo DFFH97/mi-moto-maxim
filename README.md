@@ -53,6 +53,10 @@ captura, se une con él (no se duplica). Solo quedan «por confirmar» los que l
 (no cuenta para la chaqueta) y los descuentos que Maxim cobró siguen como gastos. Se puede deshacer. En la misma
 pantalla, un viaje escrito a mano sin descuentos se puede cambiar entre «App Maxim» y «Calle».
 
+**Saldo Maxim al día:** los viajes por la app escritos a mano o leídos de capturas que todavía no están en lo
+importado restan del Saldo Maxim (en Inicio) un cálculo de comisión, IVA, cargo fijo y abono de la chaqueta (este
+desde las 19:33). Al importar la tabla de Maxim se cambian por los valores reales.
+
 **Repetidos:** al importar no se usa la columna # ni el orden de las filas (Maxim los cambia en cada
 consulta). Se compara Fecha, Importe, Tipo y Comentarios, y solo se agregan las filas nuevas. Si una fila
 ya guardada sigue «Por clasificar» (por ejemplo, de antes de una regla nueva) y vuelve a venir, se clasifica

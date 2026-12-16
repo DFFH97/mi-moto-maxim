@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { estadoChaqueta } from '../domain/chaqueta';
+import { descuentosEstimados, estadoChaqueta } from '../domain/chaqueta';
 import { calcularSaldos, diferenciaCuadre, resumir } from '../domain/cuentas';
 import { formatoPesos } from '../domain/dinero';
 import { ahoraColombia, diasEntre, formatoFecha, rangoPeriodo } from '../domain/fechas';
@@ -30,7 +30,22 @@ export function Inicio({
     () => resumir(movimientos, hoy.desde, hoy.hasta),
     [movimientos, hoy.desde, hoy.hasta],
   );
-  const saldos = useMemo(() => calcularSaldos(movimientos, ajustes), [movimientos, ajustes]);
+  const registrados = useMemo(() => calcularSaldos(movimientos, ajustes), [movimientos, ajustes]);
+  // Lo que Maxim ya descontó (o descontará) por viajes que aún no están en lo importado.
+  const porDescontar = useMemo(() => {
+    const todo = descuentosEstimados(movimientos, ajustes);
+    // El abono de la chaqueta de hoy se cobra a las 19:33: antes de esa hora no ha salido del saldo.
+    const chaquetaHoy =
+      ahora.slice(11, 16) < '19:33'
+        ? descuentosEstimados(movimientos, ajustes, hoy.desde, hoy.hasta).chaqueta
+        : 0;
+    return { ...todo, chaqueta: todo.chaqueta - chaquetaHoy, total: todo.total - chaquetaHoy };
+  }, [movimientos, ajustes, ahora, hoy.desde, hoy.hasta]);
+  const saldos = { ...registrados, maxim: registrados.maxim - porDescontar.total };
+  const estimadoHoy = useMemo(
+    () => descuentosEstimados(movimientos, ajustes, hoy.desde, hoy.hasta).total,
+    [movimientos, ajustes, hoy.desde, hoy.hasta],
+  );
   const chaqueta = useMemo(() => estadoChaqueta(movimientos, ajustes), [movimientos, ajustes]);
   const porClasificar = movimientos.filter((m) => m.categoria === 'por_clasificar').length;
   const calculados = movimientos.filter((m) => m.estadoViaje === 'calculado').length;
@@ -41,14 +56,14 @@ export function Inicio({
 
       <Tarjeta titulo="Hoy">
         <p className="grande">
-          <Pesos valor={resumenHoy.ganancia} signo />
+          <Pesos valor={resumenHoy.ganancia - estimadoHoy} signo />
         </p>
         <p className="sub">Ganancia de hoy (ingresos menos gastos)</p>
         <dl className="pares">
           <dt>Ingresos</dt>
           <dd>{formatoPesos(resumenHoy.ingresos)}</dd>
           <dt>Gastos y descuentos</dt>
-          <dd>{formatoPesos(resumenHoy.egresos)}</dd>
+          <dd>{formatoPesos(resumenHoy.egresos + estimadoHoy)}</dd>
           <dt>Combustible</dt>
           <dd>{formatoPesos(resumenHoy.egresosPorCategoria.gasolina ?? 0)}</dd>
           <dt>Viajes</dt>
@@ -92,6 +107,20 @@ export function Inicio({
             </div>
           ))}
         </dl>
+        {porDescontar.total > 0 && (
+          <p className="sub">
+            El Saldo Maxim ya resta {formatoPesos(porDescontar.total)} que Maxim descuenta por{' '}
+            {porDescontar.viajes === 0
+              ? 'días'
+              : porDescontar.viajes === 1
+                ? '1 viaje'
+                : `${porDescontar.viajes} viajes`}{' '}
+            que aún no importas (comisión, IVA, cargo fijo
+            {porDescontar.chaqueta > 0 ? ' y abono de la chaqueta' : ''}). Es un cálculo: al
+            importar la tabla de Maxim se cambia por lo real. Sin eso serían{' '}
+            {formatoPesos(registrados.maxim)}.
+          </p>
+        )}
         <Cuadre saldos={saldos} />
       </Tarjeta>
 
