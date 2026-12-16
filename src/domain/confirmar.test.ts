@@ -95,3 +95,23 @@ describe('Viajes que la tabla trae completos', () => {
     expect(confirmarViajesCompletos(sinIva)).toEqual([]);
   });
 });
+
+describe('Viaje cancelado (no me pagaron)', () => {
+  it('no cuenta como ingreso ni para la chaqueta; los descuentos siguen como gasto', async () => {
+    const { resumir } = await import('./cuentas');
+    const { chaquetaPorDia } = await import('./chaqueta');
+    const r = construirImportacion(completo, [], ajustes, ids(), AHORA);
+    const movs = r.nuevos.map(
+      (m): Movimiento =>
+        m.categoria === 'viaje'
+          ? { ...m, cancelado: true, precioAntesDeCancelar: m.monto, monto: 0 }
+          : m,
+    );
+    const s = resumir(movs, '2026-12-15T00:00', '2026-12-16T00:00');
+    expect(s.ingresos).toBe(0);
+    expect(s.egresos).toBe(48000 + 9120 + 20000);
+    expect(chaquetaPorDia(movs, ajustes)[0]?.esperado).toBe(0);
+    const plan = planificarCapturas([{ fecha: '2026-12-15T11:19', precio: 420000 }], movs, ajustes);
+    expect(plan[0]?.accion.tipo).toBe('nuevo');
+  });
+});

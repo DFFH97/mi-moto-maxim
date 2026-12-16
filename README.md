@@ -49,6 +49,10 @@ que aparece en Comentarios. Si una fila llega sin comentario, se usa como respal
 cargo fijo de un viaje, el viaje queda confirmado sin revisarlo. Si después lo escribes a mano o lo lees de una
 captura, se une con él (no se duplica). Solo quedan «por confirmar» los que llegan incompletos.
 
+**Viaje cancelado:** en Movimientos, al abrir un viaje, «Viaje cancelado: no me pagaron» deja su ingreso en 0
+(no cuenta para la chaqueta) y los descuentos que Maxim cobró siguen como gastos. Se puede deshacer. En la misma
+pantalla, un viaje escrito a mano sin descuentos se puede cambiar entre «App Maxim» y «Calle».
+
 **Repetidos:** al importar no se usa la columna # ni el orden de las filas (Maxim los cambia en cada
 consulta). Se compara Fecha, Importe, Tipo y Comentarios, y solo se agregan las filas nuevas. Si una fila
 ya guardada sigue «Por clasificar» (por ejemplo, de antes de una regla nueva) y vuelve a venir, se clasifica

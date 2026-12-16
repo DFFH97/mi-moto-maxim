@@ -151,6 +151,13 @@ export interface Movimiento {
    * escrito a mano o leído de una captura (y entonces se quita esta marca).
    */
   confirmadoPorTabla?: true;
+  /**
+   * Solo viajes: pedido cancelado, no te pagaron (por ejemplo, un pedido de estafa que tuviste que
+   * abandonar). El ingreso queda en 0; los descuentos que Maxim sí cobró siguen siendo gastos.
+   * `precioAntesDeCancelar` guarda el precio para poder deshacerlo.
+   */
+  cancelado?: true;
+  precioAntesDeCancelar?: Centavos;
   /** En descuentos (comisión, IVA, cargo fijo): el viaje al que pertenecen. */
   viajeId?: string;
   /** En un costo de recarga escrito a mano: la recarga a la que pertenece. */

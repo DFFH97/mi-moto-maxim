@@ -20,6 +20,7 @@ import {
   CampoFecha,
   CampoMonto,
   Pesos,
+  Segmentado,
   SelectorCuenta,
   Tarjeta,
   valorVisible,
@@ -176,6 +177,7 @@ export function Movimientos({
                   {m.cuentaDestino && ` → ${NOMBRE_CUENTA[m.cuentaDestino]}`}
                   {m.estadoViaje === 'calculado' && <span className="etiqueta">Calculado</span>}
                   {m.deCalle && <span className="etiqueta">Calle</span>}
+                  {m.cancelado && <span className="etiqueta alerta">Cancelado</span>}
                   {m.categoria === 'por_clasificar' && (
                     <span className="etiqueta alerta">Por clasificar</span>
                   )}
@@ -237,7 +239,7 @@ function EditarMovimiento({
 
   async function guardar(cambios: Partial<Movimiento> = {}) {
     const final = { ...m, ...cambios };
-    if (final.monto <= 0) return setError('El valor debe ser mayor que cero.');
+    if (final.monto <= 0 && !final.cancelado) return setError('El valor debe ser mayor que cero.');
     if (!esFechaHora(final.fecha)) return setError('Revisa la fecha.');
     await guardarMovimiento(final);
     cerrar();
@@ -272,22 +274,69 @@ function EditarMovimiento({
 
         {esViaje && (
           <>
-            {m.estadoViaje === 'calculado' && (
+            {m.cancelado ? (
+              <>
+                <Aviso tono="alerta">
+                  Viaje cancelado: no te pagaron. No cuenta como ingreso ni para la chaqueta. Los
+                  descuentos que Maxim cobró siguen como gastos.
+                </Aviso>
+                <button
+                  type="button"
+                  className="boton"
+                  onClick={async () => {
+                    const { cancelado: _c, precioAntesDeCancelar: precio, ...resto } = m;
+                    await guardarMovimiento({ ...resto, monto: precio ?? resto.monto });
+                    cerrar();
+                  }}
+                >
+                  Quitar «cancelado»
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className="boton peligro"
+                onClick={() =>
+                  guardar({ cancelado: true, precioAntesDeCancelar: m.monto, monto: 0 })
+                }
+              >
+                Viaje cancelado: no me pagaron
+              </button>
+            )}
+            {!m.cancelado && m.origen === 'manual' && relacionados.length === 0 && (
+              <Segmentado
+                etiqueta="¿De dónde salió el viaje?"
+                valor={m.deCalle ? 'calle' : 'app'}
+                onCambio={(v) => {
+                  const { deCalle: _d, ...resto } = m;
+                  setM(v === 'calle' ? { ...resto, deCalle: true } : resto);
+                }}
+                opciones={[
+                  { valor: 'app', texto: 'App Maxim' },
+                  { valor: 'calle', texto: 'Calle' },
+                ]}
+              />
+            )}
+            {m.estadoViaje === 'calculado' && !m.cancelado && (
               <Aviso tono="alerta">
                 Precio «Calculado» con la comisión. Revísalo y confírmalo. Se supuso pago en
                 efectivo.
               </Aviso>
             )}
-            <CampoMonto
-              etiqueta="Precio del viaje"
-              valor={m.monto}
-              onCambio={(v) => v !== null && setM({ ...m, monto: v })}
-            />
-            <SelectorCuenta
-              etiqueta="¿Cómo te pagaron?"
-              valor={m.cuenta}
-              onCambio={(c) => setM({ ...m, cuenta: c })}
-            />
+            {!m.cancelado && (
+              <>
+                <CampoMonto
+                  etiqueta="Precio del viaje"
+                  valor={m.monto}
+                  onCambio={(v) => v !== null && setM({ ...m, monto: v })}
+                />
+                <SelectorCuenta
+                  etiqueta="¿Cómo te pagaron?"
+                  valor={m.cuenta}
+                  onCambio={(c) => setM({ ...m, cuenta: c })}
+                />
+              </>
+            )}
             {relacionados.length > 0 && (
               <dl className="pares">
                 {relacionados.map((r) => (

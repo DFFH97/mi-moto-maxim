@@ -64,6 +64,7 @@ export function calculadoSinUnir(m: Movimiento): boolean {
   return (
     m.categoria === 'viaje' &&
     m.origen === 'calculado' &&
+    !m.cancelado &&
     (m.estadoViaje === 'calculado' || m.confirmadoPorTabla === true)
   );
 }
