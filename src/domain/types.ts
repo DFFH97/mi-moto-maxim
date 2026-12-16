@@ -145,6 +145,12 @@ export interface Movimiento {
    * leer el mismo viaje cuando otra captura lo muestra de nuevo.
    */
   deCaptura?: true;
+  /**
+   * Solo viajes calculados: la tabla de Maxim trae completos su comisión (con número de pedido),
+   * su IVA y su cargo fijo, así que quedó confirmado solo. Todavía se puede unir con el mismo viaje
+   * escrito a mano o leído de una captura (y entonces se quita esta marca).
+   */
+  confirmadoPorTabla?: true;
   /** En descuentos (comisión, IVA, cargo fijo): el viaje al que pertenecen. */
   viajeId?: string;
   /** En un costo de recarga escrito a mano: la recarga a la que pertenece. */

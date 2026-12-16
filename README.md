@@ -45,6 +45,10 @@ que aparece en Comentarios. Si una fila llega sin comentario, se usa como respal
 | Tipo «Compra de turno» (−) | Egreso «Compra de turno». |
 | Cualquier otra cosa | «Por clasificar». Nunca se adivina. |
 
+**Viajes confirmados solos:** si la tabla trae completos la comisión (con número de pedido), el IVA y el
+cargo fijo de un viaje, el viaje queda confirmado sin revisarlo. Si después lo escribes a mano o lo lees de una
+captura, se une con él (no se duplica). Solo quedan «por confirmar» los que llegan incompletos.
+
 **Repetidos:** al importar no se usa la columna # ni el orden de las filas (Maxim los cambia en cada
 consulta). Se compara Fecha, Importe, Tipo y Comentarios, y solo se agregan las filas nuevas. Si una fila
 ya guardada sigue «Por clasificar» (por ejemplo, de antes de una regla nueva) y vuelve a venir, se clasifica

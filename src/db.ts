@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { ResultadoImportacion } from './domain/importar';
+import { confirmarViajesCompletos, type ResultadoImportacion } from './domain/importar';
 import type { Respaldo } from './domain/respaldo';
 import {
   AJUSTES_INICIALES,
@@ -123,5 +123,13 @@ export async function restaurarRespaldo(r: Respaldo): Promise<void> {
     await db.filas.bulkAdd(r.filas);
     await db.importaciones.bulkAdd(r.importaciones);
     await db.config.put({ clave: 'ajustes', valor: r.ajustes });
+  });
+}
+
+/** Confirma solos los viajes calculados que la tabla de Maxim ya trae completos. */
+export async function confirmarViajesGuardados(): Promise<void> {
+  await db.transaction('rw', db.movimientos, async () => {
+    const listos = confirmarViajesCompletos(await db.movimientos.toArray());
+    if (listos.length) await db.movimientos.bulkPut(listos);
   });
 }

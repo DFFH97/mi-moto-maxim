@@ -1,4 +1,4 @@
-import { deducirViajes, type FilaConCategoria, pedidoDe } from './clasificar';
+import { deducirViajes, type FilaConCategoria, pedidoDe, type ViajeDeducido } from './clasificar';
 import { claveFila } from './duplicados';
 import { buscarRecargaManual, idsDeRecargaManual } from './recargas';
 import {
@@ -115,6 +115,39 @@ function movimientoDeFila(
 }
 
 /**
+ * Un viaje está completo cuando la tabla trae su comisión con número de pedido, su IVA y su cargo
+ * fijo: el precio sale exacto y no hace falta confirmarlo a mano.
+ */
+function viajeCompleto(v: ViajeDeducido, movs: readonly Movimiento[]): boolean {
+  const comision = movs[v.comision];
+  return Boolean(comision?.pedidoId) && v.iva !== undefined && v.cargoFijo !== undefined;
+}
+
+/**
+ * Viajes calculados guardados por versiones anteriores que ya están completos (comisión con
+ * número de pedido, IVA y cargo fijo unidos al viaje): se confirman solos.
+ */
+export function confirmarViajesCompletos(movs: readonly Movimiento[]): Movimiento[] {
+  const partes = new Map<string, Set<string>>();
+  for (const m of movs) {
+    if (!m.viajeId) continue;
+    if (m.categoria === 'comision' && !m.pedidoId) continue;
+    const s = partes.get(m.viajeId) ?? new Set<string>();
+    s.add(m.categoria);
+    partes.set(m.viajeId, s);
+  }
+  return movs
+    .filter(
+      (m) => m.categoria === 'viaje' && m.origen === 'calculado' && m.estadoViaje === 'calculado',
+    )
+    .filter((m) => {
+      const s = partes.get(m.id);
+      return Boolean(s?.has('comision') && s.has('iva') && s.has('cargo_fijo'));
+    })
+    .map((m) => ({ ...m, estadoViaje: 'confirmado', confirmadoPorTabla: true }));
+}
+
+/**
  * Convierte las filas revisadas (solo las nuevas) en movimientos.
  * - Cada fila es un movimiento en Saldo Maxim.
  * - Cada comisión produce un viaje "Calculado" pagado en Efectivo, salvo que ya exista el mismo viaje
@@ -165,7 +198,9 @@ export function construirImportacion(
         categoria: 'viaje',
         cuenta: 'efectivo',
         origen: 'calculado',
-        estadoViaje: 'calculado',
+        ...(viajeCompleto(v, nuevos)
+          ? { estadoViaje: 'confirmado' as const, confirmadoPorTabla: true as const }
+          : { estadoViaje: 'calculado' as const }),
         importacionId,
         creadoEn: ahora,
       });

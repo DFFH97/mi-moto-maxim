@@ -1,7 +1,7 @@
 import { leerImporteApp } from './dinero';
 import { minutosEntre } from './fechas';
 import type { Ajustes, Centavos, Cuenta, FechaHora, Movimiento } from './types';
-import { TOLERANCIA_PRECIO } from './viajes';
+import { calculadoSinUnir, TOLERANCIA_PRECIO } from './viajes';
 
 /**
  * Capturas de pantalla de "Mis pedidos" en la app de Maxim, ya pasadas por OCR (texto).
@@ -188,7 +188,7 @@ export function planificarCapturas(
       if (registrado) return { ...t, accion: { tipo: 'ya_registrado', viaje: registrado } };
 
       const calculado = viajes
-        .filter((m) => m.estadoViaje === 'calculado' && !calculadosUsados.has(m.id) && cerca(m, t))
+        .filter((m) => calculadoSinUnir(m) && !calculadosUsados.has(m.id) && cerca(m, t))
         .sort(
           (a, b) =>
             Number(mismoPrecio(b, t)) - Number(mismoPrecio(a, t)) ||
@@ -218,9 +218,8 @@ export function viajesDeCapturas(
   return elegidos.flatMap(({ pedido, precio, cuenta }): Movimiento[] => {
     const { accion } = pedido;
     if (accion.tipo === 'confirmar') {
-      return [
-        { ...accion.viaje, monto: precio, cuenta, estadoViaje: 'confirmado', deCaptura: true },
-      ];
+      const { confirmadoPorTabla: _quitar, ...viaje } = accion.viaje;
+      return [{ ...viaje, monto: precio, cuenta, estadoViaje: 'confirmado', deCaptura: true }];
     }
     if (accion.tipo === 'nuevo') {
       return [

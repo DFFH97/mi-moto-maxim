@@ -56,6 +56,18 @@ export type ResultadoViajeManual =
  *
  * Un viaje de calle (por fuera de la app) no pasa por Maxim: nunca se une, siempre es nuevo.
  */
+/**
+ * Viaje calculado de la tabla que todavía se puede unir con uno escrito a mano o leído de una
+ * captura: sin confirmar, o confirmado solo por la tabla.
+ */
+export function calculadoSinUnir(m: Movimiento): boolean {
+  return (
+    m.categoria === 'viaje' &&
+    m.origen === 'calculado' &&
+    (m.estadoViaje === 'calculado' || m.confirmadoPorTabla === true)
+  );
+}
+
 export function registrarViajeManual(
   datos: { precio: Centavos; fecha: FechaHora; cuenta: Cuenta; nota?: string; deCalle?: boolean },
   existentes: readonly Movimiento[],
@@ -63,17 +75,16 @@ export function registrarViajeManual(
   nuevoId: () => string,
   ahora: string,
 ): ResultadoViajeManual {
-  const calculados = existentes.filter(
-    (m) => m.categoria === 'viaje' && m.origen === 'calculado' && m.estadoViaje === 'calculado',
-  );
+  const calculados = existentes.filter(calculadoSinUnir);
   const candidato = datos.deCalle
     ? undefined
     : mejorCandidato(calculados, datos.precio, datos.fecha, ajustes.minutosVinculo);
   if (candidato) {
+    const { confirmadoPorTabla: _quitar, ...sinMarca } = candidato;
     return {
       tipo: 'unido',
       viaje: {
-        ...candidato,
+        ...sinMarca,
         monto: datos.precio,
         cuenta: datos.cuenta,
         estadoViaje: 'confirmado',
