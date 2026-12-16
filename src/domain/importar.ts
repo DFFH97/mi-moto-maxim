@@ -182,12 +182,28 @@ export function construirImportacion(
   const actualizados: Movimiento[] = [];
   let viajesCalculados = 0;
   for (const v of deducirViajes(filas, ajustes)) {
-    const manual = buscarViajeManual(existentes, v.precio, v.fecha, ajustes, usados);
+    // Si el cliente pagó también una deuda suya, el viaje escrito a mano (o de captura) puede
+    // tener el precio + ese abono: se une igual y queda con el precio del viaje, porque el abono
+    // ya entra a Efectivo como traslado.
+    const abonoCliente = [...v.otros]
+      .map((i) => nuevos[i])
+      .filter((m) => m?.categoria === 'abono_deuda_cliente')
+      .reduce((s, m) => s + (m?.monto ?? 0), 0);
+    const exacto = buscarViajeManual(existentes, v.precio, v.fecha, ajustes, usados);
+    const conAbono =
+      !exacto && abonoCliente > 0
+        ? buscarViajeManual(existentes, v.precio + abonoCliente, v.fecha, ajustes, usados)
+        : undefined;
+    const manual = exacto ?? conAbono;
     let viajeId: string;
     if (manual) {
       usados.add(manual.id);
       viajeId = manual.id;
-      actualizados.push({ ...manual, estadoViaje: 'confirmado' });
+      actualizados.push(
+        conAbono
+          ? { ...manual, monto: v.precio, estadoViaje: 'confirmado' }
+          : { ...manual, estadoViaje: 'confirmado' },
+      );
     } else {
       viajeId = nuevoId();
       viajesCalculados++;

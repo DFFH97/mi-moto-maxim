@@ -147,7 +147,15 @@ export type AccionCaptura =
   /** Aparece dos veces en estas mismas capturas. */
   | { tipo: 'repetido' }
   /** Hay un viaje "Calculado" de la importación a esa hora: se confirma con el precio real. */
-  | { tipo: 'confirmar'; viaje: Movimiento }
+  | {
+      tipo: 'confirmar';
+      viaje: Movimiento;
+      /**
+       * Deuda del cliente pagada en efectivo junto con el viaje («Abono de la deuda de la cuenta
+       * personal del cliente»). La captura muestra precio + abono; el viaje vale el precio.
+       */
+      abonoCliente?: Centavos;
+    }
   /** Todavía no se importó: queda anotado y se une con la comisión cuando importes. */
   | { tipo: 'nuevo' };
 
@@ -173,8 +181,16 @@ export function planificarCapturas(
   const calculadosUsados = new Set<string>();
   const cerca = (m: Movimiento, t: TarjetaPedido) =>
     minutosEntre(m.fecha, t.fecha) <= ajustes.minutosVinculo;
+  // Abonos de deuda de clientes unidos a cada viaje: la captura muestra precio + abono.
+  const abonos = new Map<string, Centavos>();
+  for (const m of movimientos) {
+    if (m.categoria === 'abono_deuda_cliente' && m.viajeId) {
+      abonos.set(m.viajeId, (abonos.get(m.viajeId) ?? 0) + m.monto);
+    }
+  }
   const mismoPrecio = (m: Movimiento, t: TarjetaPedido) =>
-    Math.abs(m.monto - t.precio) <= TOLERANCIA_PRECIO;
+    Math.abs(m.monto - t.precio) <= TOLERANCIA_PRECIO ||
+    Math.abs(m.monto + (abonos.get(m.id) ?? 0) - t.precio) <= TOLERANCIA_PRECIO;
 
   return [...tarjetas]
     .sort((a, b) => a.fecha.localeCompare(b.fecha))
@@ -196,7 +212,15 @@ export function planificarCapturas(
         )[0];
       if (calculado) {
         calculadosUsados.add(calculado.id);
-        return { ...t, accion: { tipo: 'confirmar', viaje: calculado } };
+        const abonoCliente = abonos.get(calculado.id);
+        return {
+          ...t,
+          accion: {
+            tipo: 'confirmar',
+            viaje: calculado,
+            ...(abonoCliente ? { abonoCliente } : {}),
+          },
+        };
       }
       return { ...t, accion: { tipo: 'nuevo' } };
     });
@@ -219,7 +243,9 @@ export function viajesDeCapturas(
     const { accion } = pedido;
     if (accion.tipo === 'confirmar') {
       const { confirmadoPorTabla: _quitar, ...viaje } = accion.viaje;
-      return [{ ...viaje, monto: precio, cuenta, estadoViaje: 'confirmado', deCaptura: true }];
+      // Si el cliente pagó también una deuda, esa parte ya está como traslado: el viaje vale el resto.
+      const monto = Math.max(0, precio - (accion.abonoCliente ?? 0));
+      return [{ ...viaje, monto, cuenta, estadoViaje: 'confirmado', deCaptura: true }];
     }
     if (accion.tipo === 'nuevo') {
       return [

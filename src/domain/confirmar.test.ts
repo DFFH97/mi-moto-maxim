@@ -115,3 +115,65 @@ describe('Viaje cancelado (no me pagaron)', () => {
     expect(plan[0]?.accion.tipo).toBe('nuevo');
   });
 });
+
+describe('Viaje con abono de deuda del cliente', () => {
+  const PED = '11573001491100314';
+  const filas = [
+    {
+      fecha: '2026-12-15T17:37',
+      importe: -90000,
+      tipo: 'Pedido',
+      comentario: `Abono de la deuda de la cuenta personal del cliente por el pedido ${PED}`,
+      categoria: 'abono_deuda_cliente' as const,
+    },
+    {
+      fecha: '2026-12-15T17:37',
+      importe: -20000,
+      tipo: 'Pedido',
+      comentario: `Deducción del cliente, ID ${PED}`,
+      categoria: 'cargo_fijo' as const,
+    },
+    {
+      fecha: '2026-12-15T17:37',
+      importe: -54000,
+      tipo: 'Pedido',
+      comentario: `Intereses sobre el pedido ID ${PED}`,
+      categoria: 'comision' as const,
+    },
+    {
+      fecha: '2026-12-15T17:37',
+      importe: -10260,
+      tipo: 'Cobro de IVA',
+      comentario: `IVA a la comisión por el pedido ID ${PED}`,
+      categoria: 'iva' as const,
+    },
+  ];
+
+  it('la captura de 5.600 (4.700 + 900 de deuda) se une con el viaje de 4.700 al importar', () => {
+    const captura: Movimiento = {
+      id: 'cap',
+      fecha: '2026-12-15T17:36',
+      monto: 560000,
+      categoria: 'viaje',
+      cuenta: 'efectivo',
+      origen: 'manual',
+      estadoViaje: 'confirmado',
+      deCaptura: true,
+      creadoEn: AHORA,
+    };
+    const r = construirImportacion(filas, [captura], ajustes, ids(), AHORA);
+    expect(r.viajesUnidos).toBe(1);
+    expect(r.viajesCalculados).toBe(0);
+    expect(r.actualizados[0]?.monto).toBe(470000);
+  });
+
+  it('una captura después de importar confirma el viaje con su precio (sin la deuda)', () => {
+    const r = construirImportacion(filas, [], ajustes, ids(), AHORA);
+    const plan = planificarCapturas(
+      [{ fecha: '2026-12-15T17:36', precio: 560000 }],
+      r.nuevos,
+      ajustes,
+    );
+    expect(plan[0]?.accion.tipo).toBe('ya_registrado');
+  });
+});
