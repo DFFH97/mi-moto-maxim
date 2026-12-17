@@ -54,7 +54,7 @@ export function leerTablaPegada(textoOriginal: string): ResultadoLectura {
     }
     const [tipo = '', comentario = ''] = leerCeldas(resto.slice(mImporte[0].length));
     if (!tipo) problemas.push(`Falta el tipo en la fila del ${textoFecha}.`);
-    filas.push({ fecha, importe, tipo, ...(comentario ? { comentario } : {}) });
+    filas.push(separarTipoPegado({ fecha, importe, tipo, ...(comentario ? { comentario } : {}) }));
   });
 
   if (coincidencias.length === 0 && texto.trim() !== '') {
@@ -84,4 +84,35 @@ function leerCeldas(texto: string): string[] {
       .slice(0, 2);
   }
   return texto.split(SEPARADOR_CELDA).map(limpiar).filter(conTexto).slice(0, 2);
+}
+
+/** Tipos de la tabla de Maxim. Los más largos van primero. */
+const TIPOS_MAXIM = [
+  'Compensación de la cuenta adicional',
+  'Cashback al cliente por el pedido',
+  'Comisión del sistema de pago',
+  'Pago con la tarjeta bancaria',
+  'Cobro de IVA',
+  'Pedido',
+];
+
+const sinTildes = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/**
+ * A veces (por ejemplo en algunos PDF) el Tipo y el Comentario quedan juntos en una sola celda:
+ * "Cobro de IVA IVA a la comisión por el pedido ID 115…" o "…por el pedidoCashback al cliente…".
+ * Si la fila no trae comentario y el tipo empieza con un tipo conocido seguido de más texto, se
+ * separan. Así la fila se compara bien con las ya guardadas y no se repite.
+ */
+export function separarTipoPegado(fila: FilaMaxim): FilaMaxim {
+  if (fila.comentario) return fila;
+  const tipo = fila.tipo.normalize('NFC');
+  for (const conocido of TIPOS_MAXIM) {
+    if (!sinTildes(tipo.slice(0, conocido.length)).startsWith(sinTildes(conocido))) continue;
+    const resto = tipo.slice(conocido.length);
+    // Debe empezar otra palabra: un espacio o una mayúscula pegada ("pedidoCashback").
+    if (!/^(\s+\S|\p{Lu})/u.test(resto)) continue;
+    return { ...fila, tipo: tipo.slice(0, conocido.length), comentario: resto.trim() };
+  }
+  return fila;
 }

@@ -2,9 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { clasificarFilas, type FilaConCategoria } from './clasificar';
 import { calcularSaldos, deudaChaqueta, resumir } from './cuentas';
+import { claveFila } from './duplicados';
 import { construirImportacion } from './importar';
 import { leerTablaPegada } from './leerTabla';
-import { AJUSTES_INICIALES, type Ajustes, type Movimiento } from './types';
+import { AJUSTES_INICIALES, type Ajustes, type FilaMaxim, type Movimiento } from './types';
 
 const AHORA = '2026-12-15T10:00';
 
@@ -104,6 +105,38 @@ describe('Tabla de 5 columnas y archivo CSV', () => {
       [1000000, 'Pago con la tarjeta bancaria', undefined],
       [-80000, 'Comisión del sistema de pago', undefined],
     ]);
+  });
+});
+
+describe('Tipo y Comentario pegados en una celda', () => {
+  it('los separa y la fila se reconoce como ya guardada', () => {
+    const pegado = [
+      '1\t16.12.2026 18:31\t-102,60\tCobro de IVA IVA a la comisión por el pedido ID 111',
+      '2\t07.12.2026 14:30\t-2 600,00\tCashback al cliente por el pedidoCashback al cliente por el pedido 222',
+      '3\t16.12.2026 08:52\t10 000,00\tPago con la tarjeta bancaria',
+      '4\t16.12.2026 18:31\t-200,00\tPedido\tDeducción del cliente, ID 111',
+    ].join('\n');
+    const { filas } = leerTablaPegada(pegado);
+    expect(filas.map((f) => [f.tipo, f.comentario])).toEqual([
+      ['Cobro de IVA', 'IVA a la comisión por el pedido ID 111'],
+      ['Cashback al cliente por el pedido', 'Cashback al cliente por el pedido 222'],
+      ['Pago con la tarjeta bancaria', undefined],
+      ['Pedido', 'Deducción del cliente, ID 111'],
+    ]);
+    const bien: FilaMaxim = {
+      fecha: '2026-12-16T18:31',
+      importe: -10260,
+      tipo: 'Cobro de IVA',
+      comentario: 'IVA a la comisión por el pedido ID 111',
+    };
+    expect(filas[0] && claveFila(filas[0])).toBe(claveFila(bien));
+    // Una fila guardada antes con el Tipo y el Comentario juntos también se reconoce.
+    const vieja: FilaMaxim = {
+      fecha: '2026-12-16T18:31',
+      importe: -10260,
+      tipo: 'Cobro de IVA IVA a la comisión por el pedido ID 111',
+    };
+    expect(claveFila(vieja)).toBe(claveFila(bien));
   });
 });
 

@@ -1,6 +1,7 @@
 import { normalizarTipo } from './clasificar';
 import { formatoPesos } from './dinero';
 import { formatoFecha } from './fechas';
+import { separarTipoPegado } from './leerTabla';
 import type { FilaGuardada, FilaMaxim, Movimiento } from './types';
 
 /**
@@ -20,7 +21,9 @@ function claveBasica(f: FilaMaxim): string {
  * Huella de una fila: Fecha, Importe, Tipo y Comentarios. NO usa la columna # ni el orden de las
  * filas, porque Maxim los cambia en cada consulta.
  */
-export function claveFila(f: FilaMaxim): string {
+export function claveFila(fila: FilaMaxim): string {
+  // Filas guardadas antes con el Tipo y el Comentario juntos se comparan ya separadas.
+  const f = separarTipoPegado(fila);
   return `${claveBasica(f)}|${comentarioParaComparar(f.comentario)}`;
 }
 
